@@ -161,16 +161,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         children: [
           const DownloaderHealthBanner(),
 
-          // Centered Brand Header + Search / Settings actions
+          // Centered Brand Header + Settings action (Search lives in bottom nav & Library)
           Row(
             children: [
-              LiquidGlassIconButton(
-                onPressed: () => navCtrl.go(AppPage.search),
-                tooltip: 'Search',
-                icon: Icons.search_rounded,
-                iconSize: 22,
-                iconColor: c.foreground,
-              ),
+              const SizedBox(width: 40),
               Expanded(
                 child: GestureDetector(
                   onTap: () => navCtrl.go(AppPage.account),
