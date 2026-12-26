@@ -18,9 +18,11 @@ import 'features/onboarding/onboarding_screen.dart';
 import 'features/player/audio_engine.dart';
 import 'features/player/player_controller.dart';
 import 'features/widgets/home_widget_controller.dart';
+import 'shared/widgets/liquid_glass.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  unawaited(LiquidGlassShaderCache.precache());
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
