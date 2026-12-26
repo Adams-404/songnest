@@ -194,6 +194,38 @@ final playfulMotionProvider = NotifierProvider<PlayfulMotionController, bool>(
   PlayfulMotionController.new,
 );
 
+class LiquidGlassConfigController extends Notifier<LiquidGlassConfig> {
+  @override
+  LiquidGlassConfig build() =>
+      ref.watch(prefsStoreProvider).getLiquidGlassConfig();
+
+  Future<void> update(LiquidGlassConfig config) async {
+    if (state == config) return;
+    state = config;
+    await ref.read(prefsStoreProvider).setLiquidGlassConfig(config);
+  }
+
+  Future<void> setStyle(SongnestSurfaceStyle style) =>
+      update(state.copyWith(style: style));
+
+  Future<void> setClarity(LiquidGlassClarity clarity) =>
+      update(state.copyWith(clarity: clarity));
+
+  Future<void> setRefraction(double refraction) =>
+      update(state.copyWith(refraction: refraction));
+
+  Future<void> setGpuRefraction(bool enabled) =>
+      update(state.copyWith(gpuRefraction: enabled));
+
+  Future<void> setSlidingNavBar(bool enabled) =>
+      update(state.copyWith(slidingNavBar: enabled));
+}
+
+final liquidGlassConfigProvider =
+    NotifierProvider<LiquidGlassConfigController, LiquidGlassConfig>(
+  LiquidGlassConfigController.new,
+);
+
 class AutoplayRadioController extends Notifier<bool> {
   @override
   bool build() => ref.watch(prefsStoreProvider).getAutoplayRadio();

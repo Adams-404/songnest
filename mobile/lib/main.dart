@@ -102,6 +102,7 @@ class _SongnestAppState extends ConsumerState<SongnestApp>
     final onboardingDone = ref.watch(onboardingCompletedProvider);
     final dynamicAccent = ref.watch(dynamicArtworkAccentProvider);
     final playfulMotion = ref.watch(playfulMotionProvider);
+    final liquidGlass = ref.watch(liquidGlassConfigProvider);
     final artPalette = ref.watch(activeArtworkPaletteProvider);
     ref.watch(homeWidgetSyncProvider);
 
@@ -128,6 +129,7 @@ class _SongnestAppState extends ConsumerState<SongnestApp>
         dynamicPrimary: dynPrimary,
         dynamicAccent: dynSecondary,
         playfulMotion: playfulMotion,
+        liquidGlass: liquidGlass,
       ),
       darkTheme: SongnestTheme.dark(
         palette: palette,
@@ -136,6 +138,7 @@ class _SongnestAppState extends ConsumerState<SongnestApp>
         dynamicAccent: dynSecondary,
         playfulMotion: playfulMotion,
         amoled: amoledMode,
+        liquidGlass: liquidGlass,
       ),
       themeMode: themeMode,
       home: onboardingDone
