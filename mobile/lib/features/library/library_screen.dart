@@ -20,15 +20,12 @@ import '../playlists/add_to_playlist_sheet.dart';
 import '../playlists/playlists_controller.dart';
 import '../playlists/spotify_import_sheet.dart';
 
-enum _LibraryFilter { all, playlists, downloaded }
-enum _LibrarySort { recent, title, artist }
-
 /// Spotify-style unified Your Library hub:
 /// - Filter pills (All, Playlists, Downloaded)
-/// - Sort bar (Recents / Title / Artist) + List / Grid view toggle
+/// - Sort bar (Recents / Title / Artist) + persisted List / Grid view toggle
 /// - Pinned Liked Songs entry
 /// - Custom Offline Playlists with 2×2 cover mosaics
-/// - Downloaded Tracks with swipe-left Delete + 6s Undo toast
+/// - Organized Downloaded Tracks hub
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({
     super.key,
@@ -52,29 +49,15 @@ class LibraryScreen extends ConsumerStatefulWidget {
 }
 
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
-  _LibraryFilter _filter = _LibraryFilter.all;
-  _LibrarySort _sort = _LibrarySort.recent;
-  bool _gridMode = false;
-
-  void _cycleSort() {
-    setState(() {
-      _sort = switch (_sort) {
-        _LibrarySort.recent => _LibrarySort.title,
-        _LibrarySort.title => _LibrarySort.artist,
-        _LibrarySort.artist => _LibrarySort.recent,
-      };
-    });
-  }
-
-  String get _sortLabel => switch (_sort) {
-        _LibrarySort.recent => 'Recents',
-        _LibrarySort.title => 'Alphabetical',
-        _LibrarySort.artist => 'Artist',
-      };
-
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final viewState = ref.watch(libraryViewProvider);
+    final viewCtrl = ref.read(libraryViewProvider.notifier);
+    final filter = viewState.filter;
+    final sort = viewState.sort;
+    final gridMode = viewState.gridMode;
+
     final data = ref.watch(musicDataProvider);
     final playlists = ref.watch(playlistsProvider).userPlaylists;
     final mode = ref.watch(backendModeProvider);
@@ -83,14 +66,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final dlMap = ref.watch(downloadQueueProvider);
 
     final visible = List<Song>.from(data.visibleLibrary);
-    if (_sort == _LibrarySort.title) {
+    if (sort == LibrarySort.title) {
       visible.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
-    } else if (_sort == _LibrarySort.artist) {
+    } else if (sort == LibrarySort.artist) {
       visible.sort((a, b) => a.artist.toLowerCase().compareTo(b.artist.toLowerCase()));
     }
 
     final sortedPlaylists = List<UserPlaylist>.from(playlists);
-    if (_sort == _LibrarySort.title) {
+    if (sort == LibrarySort.title) {
       sortedPlaylists
           .sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     }
@@ -129,9 +112,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     }
 
     final showPlaylists =
-        _filter == _LibraryFilter.all || _filter == _LibraryFilter.playlists;
+        filter == LibraryFilter.all || filter == LibraryFilter.playlists;
     final showDownloaded =
-        _filter == _LibraryFilter.all || _filter == _LibraryFilter.downloaded;
+        filter == LibraryFilter.all || filter == LibraryFilter.downloaded;
 
     return RefreshIndicator(
       edgeOffset: widget.topInset,
@@ -155,15 +138,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               scrollDirection: Axis.horizontal,
               children: [
                 for (final item in const [
-                  (_LibraryFilter.all, 'All'),
-                  (_LibraryFilter.playlists, 'Playlists'),
-                  (_LibraryFilter.downloaded, 'Downloaded'),
+                  (LibraryFilter.all, 'All'),
+                  (LibraryFilter.playlists, 'Playlists'),
+                  (LibraryFilter.downloaded, 'Downloaded'),
                 ])
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: BouncyTap(
                       haptic: true,
-                      onTap: () => setState(() => _filter = item.$1),
+                      onTap: () => viewCtrl.setFilter(item.$1),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 160),
                         padding: const EdgeInsets.symmetric(
@@ -171,7 +154,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                           vertical: 7,
                         ),
                         decoration: BoxDecoration(
-                          color: _filter == item.$1 ? c.primary : c.muted,
+                          color: filter == item.$1 ? c.primary : c.muted,
                           borderRadius: BorderRadius.circular(999),
                         ),
                         alignment: Alignment.center,
@@ -179,10 +162,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                           item.$2,
                           style: TextStyle(
                             fontSize: 13,
-                            fontWeight: _filter == item.$1
+                            fontWeight: filter == item.$1
                                 ? FontWeight.w700
                                 : FontWeight.w500,
-                            color: _filter == item.$1
+                            color: filter == item.$1
                                 ? c.primaryForeground
                                 : c.foreground,
                           ),
@@ -234,7 +217,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           Row(
             children: [
               TextButton.icon(
-                onPressed: _cycleSort,
+                onPressed: viewCtrl.cycleSort,
                 style: TextButton.styleFrom(
                   foregroundColor: c.foreground,
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
@@ -242,7 +225,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 ),
                 icon: const Icon(Icons.swap_vert_rounded, size: 20),
                 label: Text(
-                  _sortLabel,
+                  sort.label,
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -251,11 +234,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               ),
               const Spacer(),
               IconButton(
-                onPressed: () => setState(() => _gridMode = !_gridMode),
-                tooltip: _gridMode ? 'List view' : 'Grid view',
+                onPressed: viewCtrl.toggleGridMode,
+                tooltip: gridMode ? 'List view' : 'Grid view',
                 visualDensity: VisualDensity.compact,
                 icon: Icon(
-                  _gridMode
+                  gridMode
                       ? Icons.view_list_rounded
                       : Icons.grid_view_rounded,
                   size: 22,
@@ -269,7 +252,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
           // Pinned Liked Songs + User Playlists
           if (showPlaylists) ...[
-            if (_gridMode)
+            if (gridMode)
               GridView.count(
                 crossAxisCount: 2,
                 shrinkWrap: true,
@@ -404,7 +387,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 body:
                     'Pick any song on Home or Search, then tap ⋯ → Download to keep it offline.',
               )
-            else if (_gridMode)
+            else if (gridMode)
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),

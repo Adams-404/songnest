@@ -80,6 +80,10 @@ class PrefsStore {
   static const _dismissedUpdateTagKey = 'songnest-dismissed-update-tag-v1';
   static const _homeWidgetConfigKey = 'songnest-home-widget-config-v1';
   static const _liquidGlassConfigKey = 'songnest-liquid-glass-v1';
+  static const _libraryGridModeKey = 'songnest-library-grid-v1';
+  static const _librarySortKey = 'songnest-library-sort-v1';
+  static const _libraryFilterKey = 'songnest-library-filter-v1';
+  static const _downloadsGroupKey = 'songnest-downloads-group-v1';
 
   // --- Theme ---
 
@@ -316,6 +320,28 @@ class PrefsStore {
 
   Future<void> setLiquidGlassConfig(LiquidGlassConfig config) =>
       _prefs.setString(_liquidGlassConfigKey, jsonEncode(config.toJson()));
+
+  // --- Library View & Organization Preferences ---
+
+  bool getLibraryGridMode() => _prefs.getBool(_libraryGridModeKey) ?? false;
+
+  Future<void> setLibraryGridMode(bool gridMode) =>
+      _prefs.setBool(_libraryGridModeKey, gridMode);
+
+  String getLibrarySort() => _prefs.getString(_librarySortKey) ?? 'recent';
+
+  Future<void> setLibrarySort(String sort) =>
+      _prefs.setString(_librarySortKey, sort);
+
+  String getLibraryFilter() => _prefs.getString(_libraryFilterKey) ?? 'all';
+
+  Future<void> setLibraryFilter(String filter) =>
+      _prefs.setString(_libraryFilterKey, filter);
+
+  String getDownloadsGroup() => _prefs.getString(_downloadsGroupKey) ?? 'songs';
+
+  Future<void> setDownloadsGroup(String group) =>
+      _prefs.setString(_downloadsGroupKey, group);
 
   static String _stripTrailingSlashes(String url) =>
       url.replaceAll(RegExp(r'/+$'), '');
