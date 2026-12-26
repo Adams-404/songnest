@@ -8,6 +8,7 @@ import '../../app/toast_controller.dart';
 import '../../core/local/storage_manager.dart';
 import '../../core/storage/prefs_store.dart';
 import '../../core/theme/songnest_theme.dart';
+import '../../shared/widgets/liquid_glass.dart';
 import '../../shared/widgets/playful_motion.dart';
 import '../account/user_profile.dart';
 import '../player/player_controller.dart';
@@ -154,13 +155,12 @@ class _SettingsSheetState extends ConsumerState<SettingsSheet> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                IconButton(
+                LiquidGlassIconButton(
                   onPressed: widget.onClose,
                   tooltip: 'Close settings',
-                  icon: Icon(
-                    LucideIcons.chevronLeft,
-                    color: c.mutedForeground,
-                  ),
+                  icon: LucideIcons.chevronLeft,
+                  iconSize: 20,
+                  iconColor: c.foreground,
                 ),
                 Text(
                   'SETTINGS',
