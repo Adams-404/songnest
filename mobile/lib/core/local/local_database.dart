@@ -23,7 +23,7 @@ class LocalMusicDatabase {
     }
     _db = await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onCreate: (db, _) async {
         await db.execute('''
           CREATE TABLE IF NOT EXISTS tracks (
@@ -74,9 +74,25 @@ class LocalMusicDatabase {
         if (oldVersion < 2) {
           await _createV2Tables(db);
         }
+        if (oldVersion < 3) {
+          await _migrateToV3(db);
+        }
       },
     );
     return _db!;
+  }
+
+  Future<void> _migrateToV3(Database db) async {
+    try {
+      await db.execute(
+        "ALTER TABLE playlists ADD COLUMN source_url TEXT NOT NULL DEFAULT ''",
+      );
+    } catch (_) {}
+    try {
+      await db.execute(
+        "ALTER TABLE playlists ADD COLUMN source_platform TEXT NOT NULL DEFAULT ''",
+      );
+    } catch (_) {}
   }
 
   Future<void> _createV2Tables(Database db) async {
@@ -86,7 +102,9 @@ class LocalMusicDatabase {
         name TEXT NOT NULL,
         description TEXT NOT NULL DEFAULT '',
         created_at INTEGER NOT NULL,
-        updated_at INTEGER NOT NULL
+        updated_at INTEGER NOT NULL,
+        source_url TEXT NOT NULL DEFAULT '',
+        source_platform TEXT NOT NULL DEFAULT ''
       )
     ''');
     await db.execute('''
@@ -433,13 +451,20 @@ class LocalMusicDatabase {
           trackCount: count,
           covers: covers,
           updatedAt: (r['updated_at'] as num?)?.toInt() ?? 0,
+          sourceUrl: r['source_url'] as String? ?? '',
+          sourcePlatform: r['source_platform'] as String? ?? '',
         ),
       );
     }
     return out;
   }
 
-  Future<int> createPlaylist(String name, {String description = ''}) async {
+  Future<int> createPlaylist(
+    String name, {
+    String description = '',
+    String sourceUrl = '',
+    String sourcePlatform = '',
+  }) async {
     final db = await database;
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     return db.insert('playlists', {
@@ -447,7 +472,28 @@ class LocalMusicDatabase {
       'description': description.trim(),
       'created_at': now,
       'updated_at': now,
+      'source_url': sourceUrl.trim(),
+      'source_platform': sourcePlatform.trim(),
     });
+  }
+
+  Future<void> updatePlaylistSource(
+    int playlistId, {
+    required String sourceUrl,
+    required String sourcePlatform,
+  }) async {
+    final db = await database;
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    await db.update(
+      'playlists',
+      {
+        'source_url': sourceUrl.trim(),
+        'source_platform': sourcePlatform.trim(),
+        'updated_at': now,
+      },
+      where: 'id = ?',
+      whereArgs: [playlistId],
+    );
   }
 
   Future<void> renamePlaylist(int playlistId, String name) async {
@@ -626,6 +672,73 @@ class LocalMusicDatabase {
         deezerId: dz != 0 ? dz : null,
       );
     }).toList();
+  }
+
+  // --- Backup & Restore Helpers ---
+
+  Future<List<Map<String, Object?>>> getAllLikedRaw() async {
+    final db = await database;
+    return db.query('liked', orderBy: 'liked_at DESC');
+  }
+
+  Future<List<Map<String, Object?>>> getAllLyricsOffsetsRaw() async {
+    final db = await database;
+    return db.query(
+      'lyrics',
+      columns: ['key', 'offset_ms'],
+      where: 'offset_ms != 0',
+    );
+  }
+
+  Future<List<Map<String, Object?>>> getAllPlayHistoryRaw({int limit = 200}) async {
+    final db = await database;
+    return db.query('play_history', orderBy: 'played_at DESC', limit: limit);
+  }
+
+  Future<void> restoreLikedRow(Map<String, Object?> row) async {
+    final db = await database;
+    await db.insert(
+      'liked',
+      {
+        'key': row['key']?.toString() ?? '',
+        'title': row['title']?.toString() ?? '',
+        'artist': row['artist']?.toString() ?? '',
+        'album': row['album']?.toString() ?? '',
+        'cover': row['cover']?.toString() ?? '',
+        'liked_at': (row['liked_at'] as num?)?.toInt() ??
+            (DateTime.now().millisecondsSinceEpoch ~/ 1000),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> restorePlayHistoryRow(Map<String, Object?> row) async {
+    final db = await database;
+    final songId = row['song_id']?.toString() ?? '';
+    if (songId.isEmpty) return;
+    await db.insert(
+      'play_history',
+      {
+        'song_id': songId,
+        'deezer_id': (row['deezer_id'] as num?)?.toInt() ?? 0,
+        'title': row['title']?.toString() ?? '',
+        'artist': row['artist']?.toString() ?? '',
+        'album': row['album']?.toString() ?? '',
+        'duration': (row['duration'] as num?)?.toInt() ?? 0,
+        'cover_url': row['cover_url']?.toString() ?? '',
+        'played_at': (row['played_at'] as num?)?.toInt() ??
+            (DateTime.now().millisecondsSinceEpoch ~/ 1000),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> clearUserTablesForReplace() async {
+    final db = await database;
+    await db.delete('playlist_tracks');
+    await db.delete('playlists');
+    await db.delete('liked');
+    await db.delete('play_history');
   }
 
   Future<({int tracks, int liked, int lyrics, int matches})> stats() async {

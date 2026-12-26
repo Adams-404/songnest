@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 
 /// Selectable visual color palettes for Songnest Android.
-/// Keeps the original monochrome `classic` theme alongside 4 fresh, vibrant
-/// palettes tuned for both Light and Dark modes.
+/// Defaults to Pure Platinum `noir` (Spotify-inspired obsidian monochrome with
+/// desaturated artwork washes), alongside classic & vibrant palettes.
 enum SongnestPalette {
+  noir(
+    storageKey: 'noir',
+    label: 'Spotify Dark',
+    swatchPrimary: Color(0xFF1ED760),
+    swatchAccent: Color(0xFF121212),
+  ),
   sunsetCoral(
     storageKey: 'sunset_coral',
     label: 'Sunset Coral',
@@ -28,6 +34,42 @@ enum SongnestPalette {
     swatchPrimary: Color(0xFF84CC16),
     swatchAccent: Color(0xFFF59E0B),
   ),
+  midnightIndigo(
+    storageKey: 'midnight_indigo',
+    label: 'Midnight Indigo',
+    swatchPrimary: Color(0xFF6366F1),
+    swatchAccent: Color(0xFF38BDF8),
+  ),
+  crimsonVelvet(
+    storageKey: 'crimson_velvet',
+    label: 'Crimson Velvet',
+    swatchPrimary: Color(0xFFE11D48),
+    swatchAccent: Color(0xFFF59E0B),
+  ),
+  goldNoir(
+    storageKey: 'gold_noir',
+    label: 'Gold Noir',
+    swatchPrimary: Color(0xFFEAB308),
+    swatchAccent: Color(0xFFFDE047),
+  ),
+  oceanicTeal(
+    storageKey: 'oceanic_teal',
+    label: 'Oceanic Teal',
+    swatchPrimary: Color(0xFF14B8A6),
+    swatchAccent: Color(0xFF22D3EE),
+  ),
+  cyberViolet(
+    storageKey: 'cyber_violet',
+    label: 'Cyber Violet',
+    swatchPrimary: Color(0xFFA855F7),
+    swatchAccent: Color(0xFFEC4899),
+  ),
+  roseQuartz(
+    storageKey: 'rose_quartz',
+    label: 'Rose Quartz',
+    swatchPrimary: Color(0xFFFB7185),
+    swatchAccent: Color(0xFFF9A8D4),
+  ),
   classic(
     storageKey: 'classic',
     label: 'Classic',
@@ -51,12 +93,77 @@ enum SongnestPalette {
     for (final p in values) {
       if (p.storageKey == raw) return p;
     }
-    return SongnestPalette.sunsetCoral;
+    return SongnestPalette.noir;
   }
 }
 
-/// Songnest design tokens supporting Classic OKLCH monochrome + vibrant color
-/// palettes + optional dynamic artwork accenting + playful motion flag.
+/// Bundled offline typography presets selectable by the user.
+enum SongnestFont {
+  system(
+    storageKey: 'system',
+    label: 'Default',
+    fontFamily: null,
+    sampleTag: 'Clean',
+  ),
+  plusJakarta(
+    storageKey: 'plus_jakarta',
+    label: 'Jakarta',
+    fontFamily: 'PlusJakartaSans',
+    sampleTag: 'Modern',
+  ),
+  spaceGrotesk(
+    storageKey: 'space_grotesk',
+    label: 'Grotesk',
+    fontFamily: 'SpaceGrotesk',
+    sampleTag: 'Editorial',
+  ),
+  outfit(
+    storageKey: 'outfit',
+    label: 'Outfit',
+    fontFamily: 'Outfit',
+    sampleTag: 'Geometric',
+  ),
+  jetbrainsMono(
+    storageKey: 'jetbrains_mono',
+    label: 'Mono',
+    fontFamily: 'JetBrainsMono',
+    sampleTag: 'Code',
+  ),
+  dotGothic(
+    storageKey: 'dot_gothic',
+    label: 'Dot Matrix',
+    fontFamily: 'DotGothic16',
+    sampleTag: 'Nothing',
+  ),
+  silkscreen(
+    storageKey: 'silkscreen',
+    label: 'Pixel',
+    fontFamily: 'Silkscreen',
+    sampleTag: 'Retro',
+  );
+
+  const SongnestFont({
+    required this.storageKey,
+    required this.label,
+    required this.fontFamily,
+    required this.sampleTag,
+  });
+
+  final String storageKey;
+  final String label;
+  final String? fontFamily;
+  final String sampleTag;
+
+  static SongnestFont fromStorage(String? raw) {
+    for (final f in values) {
+      if (f.storageKey == raw) return f;
+    }
+    return SongnestFont.system;
+  }
+}
+
+/// Songnest design tokens supporting Pure Platinum Noir + Classic OKLCH +
+/// vibrant palettes + desaturated Noir artwork wash + playful motion flag.
 @immutable
 class SongnestColors extends ThemeExtension<SongnestColors> {
   const SongnestColors({
@@ -73,6 +180,7 @@ class SongnestColors extends ThemeExtension<SongnestColors> {
     required this.destructiveForeground,
     required this.glassTint,
     required this.subtleFill,
+    this.artworkTint,
     this.playfulMotion = true,
   });
 
@@ -89,7 +197,43 @@ class SongnestColors extends ThemeExtension<SongnestColors> {
   final Color destructiveForeground;
   final Color glassTint;
   final Color subtleFill;
+
+  /// Subtle desaturated cover-art wash for Noir hero headers & floating mini
+  /// player without overpowering Pure Platinum primary controls.
+  final Color? artworkTint;
   final bool playfulMotion;
+
+  static const SongnestColors noirDark = SongnestColors(
+    background: Color(0xFF000000),
+    card: Color(0xFF141414),
+    foreground: Color(0xFFFFFFFF),
+    muted: Color(0xFF1F1F1F),
+    mutedForeground: Color(0xFF9E9E9E),
+    border: Color(0xFF2C2C2C),
+    primary: Color(0xFF1ED760),
+    primaryForeground: Color(0xFF000000),
+    accent: Color(0xFF1DB954),
+    destructive: Color(0xFFE91429),
+    destructiveForeground: Color(0xFFFFFFFF),
+    glassTint: Color(0xEB000000),
+    subtleFill: Color(0x14FFFFFF),
+  );
+
+  static const SongnestColors noirLight = SongnestColors(
+    background: Color(0xFFF6F6F6),
+    card: Color(0xFFFFFFFF),
+    foreground: Color(0xFF121212),
+    muted: Color(0xFFE8E8E8),
+    mutedForeground: Color(0xFF5E5E5E),
+    border: Color(0xFFD6D6D6),
+    primary: Color(0xFF169C46),
+    primaryForeground: Color(0xFFFFFFFF),
+    accent: Color(0xFF1DB954),
+    destructive: Color(0xFFE91429),
+    destructiveForeground: Color(0xFFFFFFFF),
+    glassTint: Color(0xEBF6F6F6),
+    subtleFill: Color(0x12121212),
+  );
 
   static const SongnestColors light = SongnestColors(
     background: Color(0xFFFAF9F7),
@@ -149,6 +293,7 @@ class SongnestColors extends ThemeExtension<SongnestColors> {
   }) {
     final isDark = brightness == Brightness.dark;
     SongnestColors base = switch (palette) {
+      SongnestPalette.noir => isDark ? noirDark : noirLight,
       SongnestPalette.classic => isDark ? (amoledMode ? amoled : dark) : light,
       SongnestPalette.sunsetCoral => isDark
           ? const SongnestColors(
@@ -274,6 +419,192 @@ class SongnestColors extends ThemeExtension<SongnestColors> {
               glassTint: Color(0xD4FAF6EC),
               subtleFill: Color(0x1A5D9C12),
             ),
+      SongnestPalette.midnightIndigo => isDark
+          ? const SongnestColors(
+              background: Color(0xFF070916),
+              card: Color(0xFF12162E),
+              foreground: Color(0xFFEEF2FF),
+              muted: Color(0xFF1E2448),
+              mutedForeground: Color(0xFFA5B4FC),
+              border: Color(0xFF333D70),
+              primary: Color(0xFF6366F1),
+              primaryForeground: Color(0xFFFFFFFF),
+              accent: Color(0xFF38BDF8),
+              destructive: Color(0xFFE5484D),
+              destructiveForeground: Color(0xFFFFFFFF),
+              glassTint: Color(0xCC070916),
+              subtleFill: Color(0x1F6366F1),
+            )
+          : const SongnestColors(
+              background: Color(0xFFF5F7FF),
+              card: Color(0xFFFFFFFF),
+              foreground: Color(0xFF12152E),
+              muted: Color(0xFFE0E7FF),
+              mutedForeground: Color(0xFF475080),
+              border: Color(0xFFC7D2FE),
+              primary: Color(0xFF4F46E5),
+              primaryForeground: Color(0xFFFFFFFF),
+              accent: Color(0xFF0284C7),
+              destructive: Color(0xFFD93829),
+              destructiveForeground: Color(0xFFFFFFFF),
+              glassTint: Color(0xD4F5F7FF),
+              subtleFill: Color(0x184F46E5),
+            ),
+      SongnestPalette.crimsonVelvet => isDark
+          ? const SongnestColors(
+              background: Color(0xFF0F0609),
+              card: Color(0xFF1F0E14),
+              foreground: Color(0xFFFFF1F2),
+              muted: Color(0xFF321620),
+              mutedForeground: Color(0xFFFDA4AF),
+              border: Color(0xFF592536),
+              primary: Color(0xFFE11D48),
+              primaryForeground: Color(0xFFFFFFFF),
+              accent: Color(0xFFF59E0B),
+              destructive: Color(0xFFFF4D6D),
+              destructiveForeground: Color(0xFFFFFFFF),
+              glassTint: Color(0xCC0F0609),
+              subtleFill: Color(0x1FE11D48),
+            )
+          : const SongnestColors(
+              background: Color(0xFFFFF5F6),
+              card: Color(0xFFFFFFFF),
+              foreground: Color(0xFF280B13),
+              muted: Color(0xFFFFE4E6),
+              mutedForeground: Color(0xFF7A3848),
+              border: Color(0xFFFECDD3),
+              primary: Color(0xFFBE123C),
+              primaryForeground: Color(0xFFFFFFFF),
+              accent: Color(0xFFD97706),
+              destructive: Color(0xFFD93829),
+              destructiveForeground: Color(0xFFFFFFFF),
+              glassTint: Color(0xD4FFF5F6),
+              subtleFill: Color(0x18BE123C),
+            ),
+      SongnestPalette.goldNoir => isDark
+          ? const SongnestColors(
+              background: Color(0xFF090806),
+              card: Color(0xFF18150F),
+              foreground: Color(0xFFFEFCE8),
+              muted: Color(0xFF292419),
+              mutedForeground: Color(0xFFD6C79C),
+              border: Color(0xFF473D28),
+              primary: Color(0xFFEAB308),
+              primaryForeground: Color(0xFF0A0904),
+              accent: Color(0xFFFDE047),
+              destructive: Color(0xFFE5484D),
+              destructiveForeground: Color(0xFFFFFFFF),
+              glassTint: Color(0xCC090806),
+              subtleFill: Color(0x1FEAB308),
+            )
+          : const SongnestColors(
+              background: Color(0xFFFEFDF6),
+              card: Color(0xFFFFFFFF),
+              foreground: Color(0xFF221C0A),
+              muted: Color(0xFFFEF3C7),
+              mutedForeground: Color(0xFF6B5B2A),
+              border: Color(0xFFFDE68A),
+              primary: Color(0xFFB45309),
+              primaryForeground: Color(0xFFFFFFFF),
+              accent: Color(0xFFD97706),
+              destructive: Color(0xFFD93829),
+              destructiveForeground: Color(0xFFFFFFFF),
+              glassTint: Color(0xD4FEFDF6),
+              subtleFill: Color(0x18B45309),
+            ),
+      SongnestPalette.oceanicTeal => isDark
+          ? const SongnestColors(
+              background: Color(0xFF061214),
+              card: Color(0xFF0E2327),
+              foreground: Color(0xFFECFEFF),
+              muted: Color(0xFF17363C),
+              mutedForeground: Color(0xFF99F6E4),
+              border: Color(0xFF285861),
+              primary: Color(0xFF14B8A6),
+              primaryForeground: Color(0xFF041C19),
+              accent: Color(0xFF22D3EE),
+              destructive: Color(0xFFE5484D),
+              destructiveForeground: Color(0xFFFFFFFF),
+              glassTint: Color(0xCC061214),
+              subtleFill: Color(0x1F14B8A6),
+            )
+          : const SongnestColors(
+              background: Color(0xFFF0FDFA),
+              card: Color(0xFFFFFFFF),
+              foreground: Color(0xFF0B2426),
+              muted: Color(0xFFCCFBF1),
+              mutedForeground: Color(0xFF336368),
+              border: Color(0xFF99F6E4),
+              primary: Color(0xFF0D9488),
+              primaryForeground: Color(0xFFFFFFFF),
+              accent: Color(0xFF0891B2),
+              destructive: Color(0xFFD93829),
+              destructiveForeground: Color(0xFFFFFFFF),
+              glassTint: Color(0xD4F0FDFA),
+              subtleFill: Color(0x180D9488),
+            ),
+      SongnestPalette.cyberViolet => isDark
+          ? const SongnestColors(
+              background: Color(0xFF0B0614),
+              card: Color(0xFF180F2B),
+              foreground: Color(0xFFFAF5FF),
+              muted: Color(0xFF281945),
+              mutedForeground: Color(0xFFD8B4FE),
+              border: Color(0xFF472C75),
+              primary: Color(0xFFA855F7),
+              primaryForeground: Color(0xFFFFFFFF),
+              accent: Color(0xFFEC4899),
+              destructive: Color(0xFFE5484D),
+              destructiveForeground: Color(0xFFFFFFFF),
+              glassTint: Color(0xCC0B0614),
+              subtleFill: Color(0x1FA855F7),
+            )
+          : const SongnestColors(
+              background: Color(0xFFFAF5FF),
+              card: Color(0xFFFFFFFF),
+              foreground: Color(0xFF1E0B33),
+              muted: Color(0xFFF3E8FF),
+              mutedForeground: Color(0xFF613E87),
+              border: Color(0xFFE9D5FF),
+              primary: Color(0xFF7E22CE),
+              primaryForeground: Color(0xFFFFFFFF),
+              accent: Color(0xFFDB2777),
+              destructive: Color(0xFFD93829),
+              destructiveForeground: Color(0xFFFFFFFF),
+              glassTint: Color(0xD4FAF5FF),
+              subtleFill: Color(0x187E22CE),
+            ),
+      SongnestPalette.roseQuartz => isDark
+          ? const SongnestColors(
+              background: Color(0xFF140B10),
+              card: Color(0xFF25151E),
+              foreground: Color(0xFFFFF1F5),
+              muted: Color(0xFF38202E),
+              mutedForeground: Color(0xFFFBCFE8),
+              border: Color(0xFF61364F),
+              primary: Color(0xFFFB7185),
+              primaryForeground: Color(0xFF1E080D),
+              accent: Color(0xFFF9A8D4),
+              destructive: Color(0xFFE5484D),
+              destructiveForeground: Color(0xFFFFFFFF),
+              glassTint: Color(0xCC140B10),
+              subtleFill: Color(0x1FFB7185),
+            )
+          : const SongnestColors(
+              background: Color(0xFFFFF5F8),
+              card: Color(0xFFFFFFFF),
+              foreground: Color(0xFF2B101C),
+              muted: Color(0xFFFCE7F3),
+              mutedForeground: Color(0xFF7A4159),
+              border: Color(0xFFFBCFE8),
+              primary: Color(0xFFE11D48),
+              primaryForeground: Color(0xFFFFFFFF),
+              accent: Color(0xFFDB2777),
+              destructive: Color(0xFFD93829),
+              destructiveForeground: Color(0xFFFFFFFF),
+              glassTint: Color(0xD4FFF5F8),
+              subtleFill: Color(0x18E11D48),
+            ),
     };
 
     if (isDark && amoledMode && palette != SongnestPalette.classic) {
@@ -287,20 +618,38 @@ class SongnestColors extends ThemeExtension<SongnestColors> {
     }
 
     if (dynamicPrimary != null) {
-      final adjusted = _ensureReadable(dynamicPrimary, isDark: isDark);
-      final onPrimary = adjusted.computeLuminance() > 0.45
-          ? const Color(0xFF141318)
-          : const Color(0xFFFFFFFF);
-      base = base.copyWith(
-        primary: adjusted,
-        primaryForeground: onPrimary,
-        accent: dynamicAccent != null
-            ? _ensureReadable(dynamicAccent, isDark: isDark)
-            : base.accent,
-      );
+      if (palette == SongnestPalette.noir) {
+        // Authentic Spotify Dark keeps #1ED760 Green primary intact while
+        // extracting rich cover-art background tint for Now Playing & Mini Player.
+        base = base.copyWith(
+          artworkTint: _noirArtworkWash(dynamicPrimary, isDark: isDark),
+        );
+      } else {
+        final adjusted = _ensureReadable(dynamicPrimary, isDark: isDark);
+        final onPrimary = adjusted.computeLuminance() > 0.45
+            ? const Color(0xFF141318)
+            : const Color(0xFFFFFFFF);
+        base = base.copyWith(
+          primary: adjusted,
+          primaryForeground: onPrimary,
+          accent: dynamicAccent != null
+              ? _ensureReadable(dynamicAccent, isDark: isDark)
+              : base.accent,
+          artworkTint: _noirArtworkWash(dynamicPrimary, isDark: isDark),
+        );
+      }
     }
 
     return base.copyWith(playfulMotion: playfulMotion);
+  }
+
+  static Color _noirArtworkWash(Color c, {required bool isDark}) {
+    final hsl = HSLColor.fromColor(c);
+    final sat = (hsl.saturation * 0.72).clamp(0.28, 0.65);
+    final light = isDark
+        ? hsl.lightness.clamp(0.20, 0.34)
+        : hsl.lightness.clamp(0.70, 0.84);
+    return hsl.withSaturation(sat).withLightness(light).toColor();
   }
 
   static Color _ensureReadable(Color c, {required bool isDark}) {
@@ -327,6 +676,7 @@ class SongnestColors extends ThemeExtension<SongnestColors> {
     Color? destructiveForeground,
     Color? glassTint,
     Color? subtleFill,
+    Color? artworkTint,
     bool? playfulMotion,
   }) {
     return SongnestColors(
@@ -344,6 +694,7 @@ class SongnestColors extends ThemeExtension<SongnestColors> {
           destructiveForeground ?? this.destructiveForeground,
       glassTint: glassTint ?? this.glassTint,
       subtleFill: subtleFill ?? this.subtleFill,
+      artworkTint: artworkTint ?? this.artworkTint,
       playfulMotion: playfulMotion ?? this.playfulMotion,
     );
   }
@@ -367,6 +718,7 @@ class SongnestColors extends ThemeExtension<SongnestColors> {
           Color.lerp(destructiveForeground, other.destructiveForeground, t)!,
       glassTint: Color.lerp(glassTint, other.glassTint, t)!,
       subtleFill: Color.lerp(subtleFill, other.subtleFill, t)!,
+      artworkTint: Color.lerp(artworkTint, other.artworkTint, t),
       playfulMotion: t < 0.5 ? playfulMotion : other.playfulMotion,
     );
   }
@@ -374,7 +726,8 @@ class SongnestColors extends ThemeExtension<SongnestColors> {
 
 class SongnestTheme {
   static ThemeData light({
-    SongnestPalette palette = SongnestPalette.classic,
+    SongnestPalette palette = SongnestPalette.noir,
+    SongnestFont font = SongnestFont.system,
     Color? dynamicPrimary,
     Color? dynamicAccent,
     bool playfulMotion = true,
@@ -388,10 +741,12 @@ class SongnestTheme {
           dynamicAccent: dynamicAccent,
           playfulMotion: playfulMotion,
         ),
+        fontFamily: font.fontFamily,
       );
 
   static ThemeData dark({
-    SongnestPalette palette = SongnestPalette.classic,
+    SongnestPalette palette = SongnestPalette.noir,
+    SongnestFont font = SongnestFont.system,
     Color? dynamicPrimary,
     Color? dynamicAccent,
     bool playfulMotion = true,
@@ -407,9 +762,14 @@ class SongnestTheme {
           playfulMotion: playfulMotion,
           amoledMode: amoled,
         ),
+        fontFamily: font.fontFamily,
       );
 
-  static ThemeData _build(Brightness brightness, SongnestColors c) {
+  static ThemeData _build(
+    Brightness brightness,
+    SongnestColors c, {
+    String? fontFamily,
+  }) {
     final scheme = ColorScheme(
       brightness: brightness,
       primary: c.primary,
@@ -423,9 +783,16 @@ class SongnestTheme {
       outline: c.border,
     );
 
+    final baseTextTheme = Typography.material2021().black.apply(
+          bodyColor: c.foreground,
+          displayColor: c.foreground,
+          fontFamily: fontFamily,
+        );
+
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      fontFamily: fontFamily,
       colorScheme: scheme,
       scaffoldBackgroundColor: c.background,
       canvasColor: c.background,
@@ -433,31 +800,33 @@ class SongnestTheme {
       dividerColor: c.border,
       splashFactory: InkSparkle.splashFactory,
       extensions: [c],
-      textTheme: Typography.material2021().black.apply(
-            bodyColor: c.foreground,
-            displayColor: c.foreground,
-          ).copyWith(
+      textTheme: baseTextTheme.copyWith(
             bodyLarge: TextStyle(
+              fontFamily: fontFamily,
               fontSize: 16,
               fontWeight: FontWeight.w500,
               color: c.foreground,
             ),
             bodyMedium: TextStyle(
+              fontFamily: fontFamily,
               fontSize: 14.5,
               fontWeight: FontWeight.w500,
               color: c.foreground,
             ),
             titleMedium: TextStyle(
+              fontFamily: fontFamily,
               fontSize: 16.5,
               fontWeight: FontWeight.w700,
               color: c.foreground,
             ),
             titleLarge: TextStyle(
+              fontFamily: fontFamily,
               fontSize: 21,
               fontWeight: FontWeight.w800,
               color: c.foreground,
             ),
             labelLarge: TextStyle(
+              fontFamily: fontFamily,
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: c.foreground,

@@ -3,7 +3,6 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/navigation_controller.dart';
 import '../../app/providers.dart';
@@ -124,34 +123,108 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
       );
     }
 
-    return Stack(
-      children: [
-        if (album.coverUrl.isNotEmpty)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 300,
-            child: IgnorePointer(
-              child: Stack(
+    final navCtrl = ref.read(navigationProvider.notifier);
+
+    return RefreshIndicator(
+      edgeOffset: widget.topInset + 56,
+      color: c.primary,
+      backgroundColor: c.card,
+      onRefresh: _load,
+      child: CustomScrollView(
+        slivers: [
+          SliverAppBar(
+            pinned: true,
+            expandedHeight: 284,
+            backgroundColor: c.background,
+            surfaceTintColor: Colors.transparent,
+            leading: IconButton(
+              onPressed: navCtrl.back,
+              tooltip: 'Back',
+              icon: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.42),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.arrow_back_rounded,
+                  size: 22,
+                  color: c.foreground,
+                ),
+              ),
+            ),
+            actions: [
+              IconButton(
+                onPressed: navCtrl.openSettings,
+                tooltip: 'Settings',
+                icon: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.42),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.settings_rounded,
+                    size: 21,
+                    color: c.foreground,
+                  ),
+                ),
+              ),
+            ],
+            flexibleSpace: FlexibleSpaceBar(
+              collapseMode: CollapseMode.parallax,
+              background: Stack(
                 fit: StackFit.expand,
                 children: [
-                  ImageFiltered(
-                    imageFilter: ImageFilter.blur(sigmaX: 38, sigmaY: 38),
-                    child: Opacity(
-                      opacity: 0.34,
-                      child: SongArtworkImage(url: album.coverUrl),
+                  if (album.coverUrl.isNotEmpty)
+                    ImageFiltered(
+                      imageFilter: ImageFilter.blur(sigmaX: 38, sigmaY: 38),
+                      child: Opacity(
+                        opacity: 0.42,
+                        child: SongArtworkImage(url: album.coverUrl),
+                      ),
                     ),
-                  ),
                   DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          c.background.withValues(alpha: 0.2),
+                          c.primary.withValues(alpha: 0.42),
+                          c.background.withValues(alpha: 0.72),
                           c.background,
                         ],
+                        stops: const [0.0, 0.65, 1.0],
+                      ),
+                    ),
+                  ),
+                  SafeArea(
+                    bottom: false,
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 26),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: c.accent.withValues(alpha: 0.35),
+                              width: 1.2,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.55),
+                                blurRadius: 26,
+                                offset: const Offset(0, 12),
+                              ),
+                            ],
+                          ),
+                          child: SongArtwork(
+                            url: album.coverUrl,
+                            width: 200,
+                            height: 200,
+                            borderRadius: 10.5,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -159,141 +232,117 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
               ),
             ),
           ),
-        RefreshIndicator(
-          edgeOffset: widget.topInset,
-          onRefresh: _load,
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(
-              14,
-              widget.topInset,
-              14,
-              widget.bottomInset,
-            ),
-            children: [
-              Column(
-                children: [
-                  SongArtwork(
-                    url: album.coverUrl,
-                    width: 168,
-                    height: 168,
-                    borderRadius: 24,
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    album.title,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                      color: c.foreground,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  GestureDetector(
-                    onTap: album.artistId != null
-                        ? () => ref.read(navigationProvider.notifier).openArtist(
-                              ArtistSummary(
-                                id: album.artistId!,
-                                name: album.artist,
-                                pictureUrl: '',
-                              ),
-                            )
-                        : null,
-                    child: Text(
-                      '${album.artist}${album.releaseDate.isNotEmpty ? ' · ${album.releaseDate.split('-').first}' : ''}',
-                      textAlign: TextAlign.center,
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(14, 6, 14, widget.bottomInset),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      album.title,
                       style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: album.artistId != null
-                            ? c.primary
-                            : c.mutedForeground,
+                        fontSize: 25,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.6,
+                        color: c.foreground,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    alignment: WrapAlignment.center,
-                    children: [
-                      BouncyTap(
-                        haptic: true,
-                        onTap: _tracks.isEmpty
-                            ? null
-                            : () => widget.onPlayTracks(
-                                  _tracks.map((h) => h.toSong()).toList(),
-                                  shuffle: false,
+                    const SizedBox(height: 6),
+                    GestureDetector(
+                      onTap: album.artistId != null
+                          ? () => navCtrl.openArtist(
+                                ArtistSummary(
+                                  id: album.artistId!,
+                                  name: album.artist,
+                                  pictureUrl: '',
                                 ),
-                        child: FilledButton.icon(
-                          onPressed: _tracks.isEmpty
-                              ? null
-                              : () => widget.onPlayTracks(
-                                    _tracks.map((h) => h.toSong()).toList(),
-                                    shuffle: false,
-                                  ),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: c.primary,
-                            foregroundColor: c.primaryForeground,
-                            shape: const StadiumBorder(),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 11,
-                            ),
-                          ),
-                          icon: const Icon(LucideIcons.play, size: 16),
-                          label: const Text(
-                            'Play album',
-                            style: TextStyle(fontWeight: FontWeight.w600),
-                          ),
+                              )
+                          : null,
+                      child: Text(
+                        '${album.artist}${album.releaseDate.isNotEmpty ? ' · Album · ${album.releaseDate.split('-').first}' : ' · Album'}',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: album.artistId != null
+                              ? c.accent
+                              : c.mutedForeground,
                         ),
                       ),
-                      BouncyTap(
-                        haptic: true,
-                        onTap: _tracks.isEmpty
-                            ? null
-                            : () => widget.onPlayTracks(
-                                  _tracks.map((h) => h.toSong()).toList(),
-                                  shuffle: true,
-                                ),
-                        child: OutlinedButton.icon(
-                          onPressed: _tracks.isEmpty
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        if (_tracks.isNotEmpty)
+                          IconButton(
+                            onPressed: _downloadAlbum,
+                            tooltip: 'Download album',
+                            icon: Icon(
+                              Icons.download_for_offline_rounded,
+                              size: 26,
+                              color: c.mutedForeground,
+                            ),
+                          ),
+                        const Spacer(),
+                        BouncyTap(
+                          haptic: true,
+                          onTap: _tracks.isEmpty
                               ? null
                               : () => widget.onPlayTracks(
                                     _tracks.map((h) => h.toSong()).toList(),
                                     shuffle: true,
                                   ),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: c.foreground,
-                            side: BorderSide(
-                              color: c.border.withValues(alpha: 0.7),
-                            ),
-                            shape: const StadiumBorder(),
-                          ),
-                          icon: const Icon(LucideIcons.shuffle, size: 15),
-                          label: const Text('Shuffle'),
-                        ),
-                      ),
-                      if (_tracks.isNotEmpty)
-                        IconButton.outlined(
-                          onPressed: _downloadAlbum,
-                          tooltip: 'Download album',
-                          style: IconButton.styleFrom(
-                            side: BorderSide(
-                              color: c.border.withValues(alpha: 0.7),
+                          child: IconButton(
+                            onPressed: _tracks.isEmpty
+                                ? null
+                                : () => widget.onPlayTracks(
+                                      _tracks.map((h) => h.toSong()).toList(),
+                                      shuffle: true,
+                                    ),
+                            tooltip: 'Shuffle album',
+                            icon: Icon(
+                              Icons.shuffle_rounded,
+                              size: 26,
+                              color: c.mutedForeground,
                             ),
                           ),
-                          icon: Icon(
-                            LucideIcons.download,
-                            size: 18,
-                            color: c.foreground,
+                        ),
+                        const SizedBox(width: 6),
+                        BouncyTap(
+                          haptic: true,
+                          onTap: _tracks.isEmpty
+                              ? null
+                              : () => widget.onPlayTracks(
+                                    _tracks.map((h) => h.toSong()).toList(),
+                                    shuffle: false,
+                                  ),
+                          child: SizedBox(
+                            width: 54,
+                            height: 54,
+                            child: FilledButton(
+                              onPressed: _tracks.isEmpty
+                                  ? null
+                                  : () => widget.onPlayTracks(
+                                        _tracks.map((h) => h.toSong()).toList(),
+                                        shuffle: false,
+                                      ),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: c.primary,
+                                foregroundColor: c.primaryForeground,
+                                shape: const CircleBorder(),
+                                padding: EdgeInsets.zero,
+                              ),
+                              child: const Icon(
+                                Icons.play_arrow_rounded,
+                                size: 32,
+                              ),
+                            ),
                           ),
                         ),
-                    ],
-                  ),
-                ],
-              ),
+                      ],
+                    ),
+                  ],
+                ),
               const SizedBox(height: 20),
               if (_loading) ...[
                 const SkeletonCard(),
@@ -338,10 +387,11 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
                       );
                     },
                   ),
-            ],
+              ]),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

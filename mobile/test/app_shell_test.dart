@@ -13,7 +13,9 @@ import 'package:songnest_mobile/main.dart';
 void main() {
   testWidgets('AppShell boots, switches tabs, and opens SettingsSheet',
       (tester) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'songnest-onboarding-done-v1': true,
+    });
     final prefs = PrefsStore(await SharedPreferences.getInstance());
 
     await tester.pumpWidget(

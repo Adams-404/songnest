@@ -92,14 +92,23 @@ class InstallerBridge(private val activity: Activity) :
         }
     }
 
-    private fun emitResult(status: String, message: String?) {
+    private fun emitResult(
+        status: String,
+        message: String? = null,
+        receivedBytes: Long? = null,
+        totalBytes: Long? = null,
+    ) {
+        val payload = mutableMapOf<String, Any?>(
+            "status" to status,
+            "message" to message,
+        )
+        if (receivedBytes != null) payload["receivedBytes"] = receivedBytes
+        if (totalBytes != null) payload["totalBytes"] = totalBytes
+        if (receivedBytes != null && totalBytes != null && totalBytes > 0L) {
+            payload["progress"] = (receivedBytes.toDouble() / totalBytes.toDouble()).coerceIn(0.0, 1.0)
+        }
         activity.runOnUiThread {
-            eventSink?.success(
-                mapOf(
-                    "status" to status,
-                    "message" to message,
-                ),
-            )
+            eventSink?.success(payload)
         }
     }
 
@@ -108,18 +117,37 @@ class InstallerBridge(private val activity: Activity) :
         val target = File(dir, "songnest-update.apk")
         if (target.exists()) target.delete()
 
+        emitResult("downloading", "Connecting…", 0L, 0L)
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20_000
             readTimeout = 120_000
             instanceFollowRedirects = true
+            setRequestProperty("Accept", "application/octet-stream")
         }
         try {
             if (connection.responseCode !in 200..299) {
                 throw IllegalStateException("Download failed (${connection.responseCode})")
             }
+            val total = connection.contentLengthLong
+            var received = 0L
+            var lastEmitMs = 0L
+            val buf = ByteArray(64 * 1024)
             connection.inputStream.use { input ->
-                target.outputStream().use { output -> input.copyTo(output, 256 * 1024) }
+                target.outputStream().use { output ->
+                    while (true) {
+                        val read = input.read(buf)
+                        if (read == -1) break
+                        output.write(buf, 0, read)
+                        received += read
+                        val now = System.currentTimeMillis()
+                        if (now - lastEmitMs >= 150L) {
+                            lastEmitMs = now
+                            emitResult("downloading", null, received, total)
+                        }
+                    }
+                }
             }
+            emitResult("staging", "Preparing installer…", received, total)
         } finally {
             connection.disconnect()
         }

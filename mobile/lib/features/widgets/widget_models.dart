@@ -55,6 +55,11 @@ enum HomeWidgetStyle {
 
 /// Surface & color treatment for home screen widgets.
 enum HomeWidgetTheme {
+  noir(
+    id: 'noir',
+    label: 'Spotify Dark',
+    subtitle: 'Classic #121212 dark charcoal with vibrant green controls',
+  ),
   dynamicArt(
     id: 'dynamic_art',
     label: 'Dynamic Art',

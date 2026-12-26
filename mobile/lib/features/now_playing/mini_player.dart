@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/songnest_theme.dart';
 import '../../shared/widgets/marquee.dart';
+import '../../shared/widgets/seek_bar.dart';
 import '../../shared/widgets/song_artwork.dart';
+import '../library/music_data_controller.dart';
 import '../player/player_controller.dart';
 
-/// Compact mini-player sitting in the frosted bottom stack.
-/// Supports horizontal swipe left/right to skip next/prev and tap to expand
-/// `NowPlayingSheet`.
+/// Authentic Spotify floating mini-player docked above the bottom nav bar.
+/// Solid artwork-tinted card (6px radius, borderless), 40x40 square cover,
+/// green Like/Check + bare crisp white Play/Pause, swipe left/right to skip,
+/// and razor-thin 2px white progress bar along the bottom edge.
 class MiniPlayer extends ConsumerStatefulWidget {
   const MiniPlayer({super.key, required this.onOpen});
 
@@ -29,121 +32,150 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
     if (track == null) return const SizedBox.shrink();
 
     final ctrl = ref.read(playerProvider.notifier);
+    final data = ref.watch(musicDataProvider);
+    final dataCtrl = ref.read(musicDataProvider.notifier);
+    final liked = data.isLiked(track);
     final c = context.colors;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: widget.onOpen,
-      onHorizontalDragUpdate: (d) {
-        setState(() => _dragX = (_dragX + d.delta.dx * 0.45).clamp(-96.0, 96.0));
-      },
-      onHorizontalDragEnd: (d) {
-        final vx = d.velocity.pixelsPerSecond.dx;
-        if (_dragX < -60 || vx < -500) {
-          ctrl.next(manual: true);
-        } else if (_dragX > 60 || vx > 500) {
-          ctrl.prev();
-        }
-        setState(() => _dragX = 0);
-      },
-      onHorizontalDragCancel: () => setState(() => _dragX = 0),
-      child: Transform.translate(
-        offset: Offset(_dragX, 0),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          child: Row(
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(
-                    color: c.primary.withValues(alpha: 0.55),
-                    width: 1.6,
-                  ),
-                ),
-                child: SongArtwork(
-                  url: track.coverUrl,
-                  width: 48,
-                  height: 48,
-                  borderRadius: 11.5,
-                  iconSize: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    MarqueeText(
-                      text: track.title,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
-                        color: c.foreground,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    if (player.resolving || player.buffering)
-                      Row(
-                        children: [
-                          SizedBox(
-                            width: 12,
-                            height: 12,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.0,
-                              color: c.primary,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              player.resolving
-                                  ? 'Finding the song…'
-                                  : 'Getting the song ready…',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: c.mutedForeground,
-                              ),
-                            ),
-                          ),
-                        ],
-                      )
-                    else
-                      MarqueeText(
-                        text: track.artist,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: c.mutedForeground,
+    final cardTint = c.artworkTint != null
+        ? Color.alphaBlend(
+            c.artworkTint!.withValues(alpha: 0.52),
+            const Color(0xFF282828),
+          )
+        : const Color(0xFF282828);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 2),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onOpen,
+        onHorizontalDragUpdate: (d) {
+          setState(
+            () => _dragX = (_dragX + d.delta.dx * 0.45).clamp(-96.0, 96.0),
+          );
+        },
+        onHorizontalDragEnd: (d) {
+          final vx = d.velocity.pixelsPerSecond.dx;
+          if (_dragX < -60 || vx < -500) {
+            HapticFeedback.lightImpact();
+            ctrl.next(manual: true);
+          } else if (_dragX > 60 || vx > 500) {
+            HapticFeedback.lightImpact();
+            ctrl.prev();
+          }
+          setState(() => _dragX = 0);
+        },
+        onHorizontalDragCancel: () => setState(() => _dragX = 0),
+        child: Transform.translate(
+          offset: Offset(_dragX, 0),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              color: cardTint,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 7, 4, 6),
+                    child: Row(
+                      children: [
+                        SongArtwork(
+                          url: track.coverUrl,
+                          width: 40,
+                          height: 40,
+                          borderRadius: 4,
+                          iconSize: 18,
                         ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                width: 42,
-                height: 42,
-                child: FilledButton(
-                  onPressed: ctrl.toggle,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: c.primary,
-                    foregroundColor: c.primaryForeground,
-                    shape: const CircleBorder(),
-                    padding: EdgeInsets.zero,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              MarqueeText(
+                                text: track.title,
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.1,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              if (player.resolving || player.buffering)
+                                Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 11,
+                                      height: 11,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 1.8,
+                                        color: c.primary,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    const Expanded(
+                                      child: Text(
+                                        'Loading…',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Color(0xFFB3B3B3),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              else
+                                MarqueeText(
+                                  text: track.artist,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w400,
+                                    color: Color(0xFFB3B3B3),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () {
+                            HapticFeedback.selectionClick();
+                            dataCtrl.toggleLike(track);
+                          },
+                          tooltip: liked ? 'Unlike' : 'Like',
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(
+                            liked
+                                ? Icons.check_circle_rounded
+                                : Icons.add_circle_rounded,
+                            size: 25,
+                            color: liked ? c.primary : Colors.white,
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () {
+                            HapticFeedback.selectionClick();
+                            ctrl.toggle();
+                          },
+                          tooltip: player.playing ? 'Pause' : 'Play',
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(
+                            player.playing
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            size: 30,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  child: Icon(
-                    player.playing ? LucideIcons.pause : LucideIcons.play,
-                    size: 19,
-                  ),
-                ),
+                  const MobileSeekBar(),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

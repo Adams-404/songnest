@@ -48,6 +48,10 @@ dependencies:
   sqflite: ^2.4.8
   path_provider: ^2.1.7
   path: ^1.9.1
+  sqflite_common_ffi: ^2.4.8
+  share_plus: ^13.3.1
+  file_picker: ^13.6.3
+  crypto: ^3.0.8
 
 dev_dependencies:
   flutter_test:
@@ -69,6 +73,18 @@ flutter:
   assets:
     - assets/images/
   fonts:
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans.ttf
+    - family: SpaceGrotesk
+      fonts:
+        - asset: assets/fonts/SpaceGrotesk.ttf
+    - family: Outfit
+      fonts:
+        - asset: assets/fonts/Outfit.ttf
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono.ttf
     - family: DotGothic16
       fonts:
         - asset: assets/fonts/DotGothic16-Regular.ttf

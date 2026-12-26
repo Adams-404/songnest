@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/songnest_theme.dart';
 import 'song_artwork.dart';
@@ -29,20 +28,13 @@ class PlaylistMosaic extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(borderRadius),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              c.primary.withValues(alpha: 0.85),
-              c.accent.withValues(alpha: 0.78),
-            ],
-          ),
+          color: c.muted,
         ),
         alignment: Alignment.center,
         child: Icon(
-          LucideIcons.listMusic,
-          size: size * 0.36,
-          color: c.primaryForeground,
+          Icons.queue_music_rounded,
+          size: size * 0.42,
+          color: c.mutedForeground,
         ),
       );
     }

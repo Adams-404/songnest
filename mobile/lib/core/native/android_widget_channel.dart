@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../features/widgets/widget_models.dart';
@@ -27,6 +29,9 @@ class AndroidWidgetChannel {
   /// Broadcast stream of user actions tapped on a home screen widget:
   /// `play_pause`, `next`, `previous`, `toggle_like`, `open_app`.
   Stream<String> get actionStream {
+    if (kIsWeb || !Platform.isAndroid) {
+      return const Stream<String>.empty();
+    }
     return _actionStream ??= _eventChannel
         .receiveBroadcastStream()
         .where((event) => event is String)

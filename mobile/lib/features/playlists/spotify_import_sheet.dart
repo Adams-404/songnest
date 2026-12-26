@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../app/providers.dart';
 import '../../app/toast_controller.dart';
 import '../../core/local/spotify_importer.dart';
+import '../../core/local/universal_playlist_importer.dart';
 import '../../core/models/music_models.dart';
 import '../../core/theme/songnest_theme.dart';
 import '../library/download_queue_controller.dart';
@@ -53,6 +54,7 @@ class _SpotifyImportSheetState extends ConsumerState<_SpotifyImportSheet> {
   bool _alsoDownload = false;
   String? _error;
   SpotifyPreviewResult? _preview;
+  PlaylistPlatform _detectedPlatform = PlaylistPlatform.unknown;
 
   String _statusText = '';
   int _completed = 0;
@@ -81,10 +83,13 @@ class _SpotifyImportSheetState extends ConsumerState<_SpotifyImportSheet> {
         _csvCtrl.text = text;
       } else {
         _urlCtrl.text = text;
+        _detectedPlatform = detectPlaylistPlatform(text);
       }
       _error = null;
     });
-    if (!_csvMode && extractSpotifyPlaylistId(text) != null && !_loading) {
+    if (!_csvMode &&
+        detectPlaylistPlatform(text) != PlaylistPlatform.unknown &&
+        !_loading) {
       await _runPreview();
     }
   }
@@ -96,58 +101,69 @@ class _SpotifyImportSheetState extends ConsumerState<_SpotifyImportSheet> {
       setState(() {
         _error = _csvMode
             ? 'Paste a CSV export or track list first.'
-            : 'Paste a Spotify playlist URL first.';
+            : 'Paste a YouTube Music, Spotify, Deezer, Apple Music, or SoundCloud playlist URL.';
       });
       return;
     }
+    final platform = _csvMode
+        ? PlaylistPlatform.unknown
+        : detectPlaylistPlatform(input);
     HapticFeedback.selectionClick();
     setState(() {
       _error = null;
       _preview = null;
       _loading = true;
+      _detectedPlatform = platform;
       _statusText = _csvMode
           ? 'Reading track list...'
-          : 'Connecting to Spotify...';
+          : 'Connecting to ${platform.label}...';
       _completed = 0;
       _total = 0;
       _currentTrack = '';
       _filter = _TrackFilter.all;
     });
     try {
-      final importer = SpotifyImporter(deezer: ref.read(deezerClientProvider));
-      final res = _csvMode
-          ? await importer.previewFromCsv(
-              _csvCtrl.text,
-              customName: _nameCtrl.text,
-              onStatus: (s) {
-                if (mounted) setState(() => _statusText = s);
-              },
-              onProgress: (done, total, track) {
-                if (mounted) {
-                  setState(() {
-                    _completed = done;
-                    _total = total;
-                    _currentTrack = track;
-                  });
-                }
-              },
-            )
-          : await importer.previewFromUrl(
-              _urlCtrl.text,
-              customName: _nameCtrl.text,
-              onStatus: (s) {
-                if (mounted) setState(() => _statusText = s);
-              },
-              onProgress: (done, total, track) {
-                if (mounted) {
-                  setState(() {
-                    _completed = done;
-                    _total = total;
-                    _currentTrack = track;
-                  });
-                }
-              },
-            );
+      final importer = UniversalPlaylistImporter(
+        deezer: ref.read(deezerClientProvider),
+      );
+      final SpotifyPreviewResult res;
+      if (_csvMode) {
+        res = await importer.previewFromCsv(
+          _csvCtrl.text,
+          customName: _nameCtrl.text,
+          onStatus: (s) {
+            if (mounted) setState(() => _statusText = s);
+          },
+          onProgress: (done, total, track) {
+            if (mounted) {
+              setState(() {
+                _completed = done;
+                _total = total;
+                _currentTrack = track;
+              });
+            }
+          },
+        );
+      } else {
+        final pulled = await importer.previewFromUrl(
+          _urlCtrl.text,
+          customName: _nameCtrl.text,
+          onStatus: (s) {
+            if (mounted) setState(() => _statusText = s);
+          },
+          onProgress: (done, total, track) {
+            if (mounted) {
+              setState(() {
+                _completed = done;
+                _total = total;
+                _currentTrack = track;
+              });
+            }
+          },
+        );
+        res = pulled.result;
+        _detectedPlatform = pulled.platform;
+      }
       if (!mounted) return;
       HapticFeedback.mediumImpact();
       setState(() {
@@ -193,8 +209,12 @@ class _SpotifyImportSheetState extends ConsumerState<_SpotifyImportSheet> {
       final id = await playlistsCtrl.createPlaylist(
         name,
         description: preview.sourceUrl.isNotEmpty
-            ? 'Imported from Spotify'
+            ? 'Auto-pulled from ${_detectedPlatform.label}'
             : 'Imported from track list',
+        sourceUrl: preview.sourceUrl,
+        sourcePlatform: preview.sourceUrl.isNotEmpty
+            ? _detectedPlatform.key
+            : '',
       );
       if (id == null) {
         throw Exception("Couldn't create playlist");
@@ -290,10 +310,10 @@ class _SpotifyImportSheetState extends ConsumerState<_SpotifyImportSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    'Import from Spotify',
+                    'Auto-Pull Playlist',
                     style: TextStyle(
                       fontSize: 20,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                       color: c.foreground,
                     ),
                   ),
@@ -306,8 +326,66 @@ class _SpotifyImportSheetState extends ConsumerState<_SpotifyImportSheet> {
               ],
             ),
             Text(
-              'Paste a public Spotify playlist link, or Exportify CSV / “Artist - Title” lines.',
+              'Auto-pull from YouTube Music, YouTube, Spotify, Deezer, Apple Music, SoundCloud, or paste CSV / “Artist - Title” lines.',
               style: TextStyle(fontSize: 13, color: c.mutedForeground),
+            ),
+            const SizedBox(height: 10),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final plat in const [
+                    PlaylistPlatform.youtubeMusic,
+                    PlaylistPlatform.spotify,
+                    PlaylistPlatform.deezer,
+                    PlaylistPlatform.appleMusic,
+                    PlaylistPlatform.soundcloud,
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _detectedPlatform == plat
+                              ? plat.badgeColor.withValues(alpha: 0.24)
+                              : c.muted,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: _detectedPlatform == plat
+                                ? plat.badgeColor
+                                : Colors.transparent,
+                            width: 1.2,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: plat.badgeColor,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              plat.label,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: c.foreground,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
             const SizedBox(height: 12),
 
@@ -315,7 +393,7 @@ class _SpotifyImportSheetState extends ConsumerState<_SpotifyImportSheet> {
             Row(
               children: [
                 ChoiceChip(
-                  label: const Text('Spotify URL'),
+                  label: const Text('Playlist URL'),
                   selected: !_csvMode,
                   onSelected: _loading || _saving
                       ? null

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../app/toast_controller.dart';
 import '../../core/api/music_backend.dart';
+import '../../core/local/universal_playlist_importer.dart';
 import '../../core/models/music_models.dart';
 import '../library/music_data_controller.dart';
 
@@ -137,13 +138,21 @@ class PlaylistsController extends Notifier<HomeDiscoveryState> {
     await refreshDiscovery(genre);
   }
 
-  Future<int?> createPlaylist(String name, {String description = ''}) async {
+  Future<int?> createPlaylist(
+    String name, {
+    String description = '',
+    String sourceUrl = '',
+    String sourcePlatform = '',
+  }) async {
     final clean = name.trim();
     if (clean.isEmpty) return null;
     try {
-      final id = await ref
-          .read(localDbProvider)
-          .createPlaylist(clean, description: description);
+      final id = await ref.read(localDbProvider).createPlaylist(
+            clean,
+            description: description,
+            sourceUrl: sourceUrl,
+            sourcePlatform: sourcePlatform,
+          );
       await refreshLocalData();
       ref.read(toastProvider.notifier).show('Created playlist “$clean”');
       return id;
@@ -151,6 +160,31 @@ class PlaylistsController extends Notifier<HomeDiscoveryState> {
       ref.read(toastProvider.notifier).show("Couldn't create playlist");
       return null;
     }
+  }
+
+  /// Auto-pulls any newly added tracks from an imported YouTube Music,
+  /// Spotify, Deezer, Apple Music, or SoundCloud playlist URL.
+  Future<int> syncImportedPlaylist(UserPlaylist playlist) async {
+    if (!playlist.canAutoSync) return 0;
+    final importer = UniversalPlaylistImporter(
+      deezer: ref.read(deezerClientProvider),
+    );
+    final res = await importer.previewFromUrl(playlist.sourceUrl);
+    final db = ref.read(localDbProvider);
+    var addedCount = 0;
+    for (final item in res.result.tracks) {
+      final hit = item.match?.hit;
+      if (hit == null) continue;
+      final added = await db.addTrackToPlaylist(playlist.id, hit.toSong());
+      if (added) addedCount++;
+    }
+    await refreshLocalData();
+    ref.read(toastProvider.notifier).show(
+          addedCount > 0
+              ? 'Synced $addedCount new track${addedCount == 1 ? '' : 's'} into “${playlist.name}”'
+              : '“${playlist.name}” is already up to date',
+        );
+    return addedCount;
   }
 
   Future<void> renamePlaylist(int playlistId, String newName) async {

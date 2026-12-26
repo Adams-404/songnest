@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/models/music_models.dart';
 
-/// All Songnest Android pages (no auth/profile routes).
+/// All Songnest Android pages (local-first, zero auth required).
 enum AppPage {
   home,
   search,
@@ -15,6 +15,8 @@ enum AppPage {
   diagnostics,
   update,
   widgets,
+  account,
+  guide,
 }
 
 class NavigationState {
@@ -24,6 +26,7 @@ class NavigationState {
     this.nowPlayingOpen = false,
     this.nowPlayingFull = false,
     this.fullScreenLyricsOpen = false,
+    this.onboardingOpen = false,
     this.activeLocalPlaylistId,
     this.activeCuratedPlaylist,
     this.activeArtist,
@@ -35,6 +38,7 @@ class NavigationState {
   final bool nowPlayingOpen;
   final bool nowPlayingFull;
   final bool fullScreenLyricsOpen;
+  final bool onboardingOpen;
   final int? activeLocalPlaylistId;
   final CuratedPlaylist? activeCuratedPlaylist;
   final ArtistSummary? activeArtist;
@@ -49,6 +53,7 @@ class NavigationState {
     bool? nowPlayingOpen,
     bool? nowPlayingFull,
     bool? fullScreenLyricsOpen,
+    bool? onboardingOpen,
     int? activeLocalPlaylistId,
     bool clearLocalPlaylist = false,
     CuratedPlaylist? activeCuratedPlaylist,
@@ -62,6 +67,7 @@ class NavigationState {
       nowPlayingOpen: nowPlayingOpen ?? this.nowPlayingOpen,
       nowPlayingFull: nowPlayingFull ?? this.nowPlayingFull,
       fullScreenLyricsOpen: fullScreenLyricsOpen ?? this.fullScreenLyricsOpen,
+      onboardingOpen: onboardingOpen ?? this.onboardingOpen,
       activeLocalPlaylistId: clearLocalPlaylist
           ? null
           : (activeLocalPlaylistId ?? this.activeLocalPlaylistId),
@@ -149,9 +155,17 @@ class NavigationController extends Notifier<NavigationState> {
   void closeFullScreenLyrics() =>
       state = state.copyWith(fullScreenLyricsOpen: false);
 
+  void openOnboarding() =>
+      state = state.copyWith(onboardingOpen: true, settingsOpen: false);
+  void closeOnboarding() => state = state.copyWith(onboardingOpen: false);
+
   /// Returns `true` if the back press was consumed in-app; `false` means the
   /// OS may exit/minimize the app.
   bool handleBackPress() {
+    if (state.onboardingOpen) {
+      closeOnboarding();
+      return true;
+    }
     if (state.settingsOpen) {
       closeSettings();
       return true;
