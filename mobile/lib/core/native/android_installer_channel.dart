@@ -18,11 +18,22 @@ class InstallCapability {
 }
 
 class InstallOutcome {
-  const InstallOutcome({required this.status, this.message});
+  const InstallOutcome({
+    required this.status,
+    this.message,
+    this.progress,
+    this.receivedBytes,
+    this.totalBytes,
+  });
 
-  /// `"installed" | "cancelled" | "failed"`
+  /// `"downloading" | "staging" | "installed" | "cancelled" | "failed"`
   final String status;
   final String? message;
+  final double? progress;
+  final int? receivedBytes;
+  final int? totalBytes;
+
+  bool get isInProgress => status == 'downloading' || status == 'staging';
 }
 
 class AndroidInstallerChannel {
@@ -69,6 +80,9 @@ class AndroidInstallerChannel {
           return InstallOutcome(
             status: event['status'] as String? ?? 'failed',
             message: event['message'] as String?,
+            progress: (event['progress'] as num?)?.toDouble(),
+            receivedBytes: (event['receivedBytes'] as num?)?.toInt(),
+            totalBytes: (event['totalBytes'] as num?)?.toInt(),
           );
         }
         return const InstallOutcome(status: 'failed');

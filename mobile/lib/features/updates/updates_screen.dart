@@ -46,6 +46,9 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen>
   bool _awaitingConfirm = false;
   bool _installed = false;
   String? _downloadedName;
+  double? _downloadProgress;
+  int? _receivedBytes;
+  int? _totalBytes;
   bool _showNotes = false;
 
   @override
@@ -79,8 +82,23 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen>
       _outcomeSub = _installer.outcomes.listen((outcome) {
         if (!mounted) return;
         setState(() {
+          if (outcome.status == 'downloading') {
+            _working = true;
+            _awaitingConfirm = false;
+            _downloadProgress = outcome.progress;
+            _receivedBytes = outcome.receivedBytes;
+            _totalBytes = outcome.totalBytes;
+            return;
+          }
+          if (outcome.status == 'staging') {
+            _working = true;
+            _awaitingConfirm = true;
+            _downloadProgress = 1.0;
+            return;
+          }
           _awaitingConfirm = false;
           _working = false;
+          _downloadProgress = null;
           if (outcome.status == 'installed') {
             _installed = true;
           } else if (outcome.status == 'cancelled') {
@@ -230,8 +248,13 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen>
   }
 
   String _buttonLabel() {
-    if (_working) return 'Preparing update…';
     if (_awaitingConfirm) return 'Waiting for confirmation';
+    if (_working) {
+      if (_downloadProgress != null && _downloadProgress! > 0) {
+        return 'Downloading ${(_downloadProgress! * 100).round()}%…';
+      }
+      return 'Preparing update…';
+    }
     if (_installed) return 'Update installed';
     if (_downloadedName != null) return 'Download started';
     if (_capability.available && _capability.needsPermission) {
@@ -474,6 +497,31 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen>
                   ),
                 ),
                 if (bestApk != null) ...[
+                  if (_working && _downloadProgress != null) ...[
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: _downloadProgress! > 0 ? _downloadProgress : null,
+                        minHeight: 7,
+                        backgroundColor: c.muted,
+                        color: c.primary,
+                      ),
+                    ),
+                    if (_receivedBytes != null &&
+                        _totalBytes != null &&
+                        _totalBytes! > 0) ...[
+                      const SizedBox(height: 5),
+                      Text(
+                        'Downloading ${formatBytes(_receivedBytes!)} / ${formatBytes(_totalBytes!)}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: c.primary,
+                        ),
+                      ),
+                    ],
+                  ],
                   const SizedBox(height: 14),
                   SizedBox(
                     width: double.infinity,

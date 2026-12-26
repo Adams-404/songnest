@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:songnest_mobile/core/theme/songnest_theme.dart';
+import 'package:songnest_mobile/features/widgets/widget_models.dart';
 import 'package:songnest_mobile/shared/widgets/playful_motion.dart';
 
 void main() {
-  test('all 5 SongnestPalettes produce distinct light and dark themes', () {
+  test('all SongnestPalettes produce distinct light and dark themes', () {
     final primaries = <Color>{};
     for (final p in SongnestPalette.values) {
       final dark = SongnestColors.forPalette(p, Brightness.dark);
@@ -13,6 +14,25 @@ void main() {
       primaries.add(dark.primary);
     }
     expect(primaries.length, SongnestPalette.values.length);
+  });
+
+  test('Spotify Dark is the default palette with authentic #000000 / #141414 / #1ED760 tokens', () {
+    expect(SongnestPalette.fromStorage(null), SongnestPalette.noir);
+    final spotify = SongnestColors.forPalette(
+      SongnestPalette.noir,
+      Brightness.dark,
+      dynamicPrimary: const Color(0xFF2E5266),
+    );
+    expect(spotify.background, equals(const Color(0xFF000000)));
+    expect(spotify.card, equals(const Color(0xFF141414)));
+    expect(spotify.muted, equals(const Color(0xFF1F1F1F)));
+    expect(spotify.primary, equals(const Color(0xFF1ED760)));
+    expect(spotify.artworkTint, isNotNull);
+
+    final cfg = HomeWidgetConfig.fromJson(
+      const HomeWidgetConfig(theme: HomeWidgetTheme.noir).toJson(),
+    );
+    expect(cfg.theme, HomeWidgetTheme.noir);
   });
 
   test('dynamic artwork accent adjusts primary with readable contrast', () {

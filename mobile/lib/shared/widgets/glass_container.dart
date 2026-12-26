@@ -59,29 +59,39 @@ class SongnestLogoMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    Widget img = ClipOval(
-      child: Image.asset(
-        'assets/images/songnest_logo.png',
+    Widget img = Image.asset(
+      'assets/images/songnest_logo.png',
+      width: size,
+      height: size,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => Container(
         width: size,
         height: size,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => Container(
-          width: size,
-          height: size,
-          color: context.colors.primary,
-          alignment: Alignment.center,
-          child: Icon(
-            Icons.music_note_rounded,
-            size: size * 0.55,
-            color: context.colors.primaryForeground,
-          ),
+        color: c.primary,
+        alignment: Alignment.center,
+        child: Icon(
+          Icons.music_note_rounded,
+          size: size * 0.55,
+          color: c.primaryForeground,
         ),
       ),
     );
     if (!isDark) {
       img = ColorFiltered(colorFilter: _invertFilter, child: img);
     }
-    return img;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: c.foreground.withValues(alpha: isDark ? 0.22 : 0.16),
+          width: 1.0,
+        ),
+      ),
+      child: ClipOval(child: img),
+    );
   }
 }

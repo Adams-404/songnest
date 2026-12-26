@@ -18,8 +18,10 @@ import '../../shared/widgets/playlist_mosaic.dart';
 import '../../shared/widgets/skeleton_card.dart';
 import '../../shared/widgets/song_artwork.dart';
 import '../../shared/widgets/song_card.dart';
+import '../account/user_profile.dart';
 import '../library/download_queue_controller.dart';
 import '../library/music_data_controller.dart';
+import '../share/share_card_sheet.dart';
 import 'add_to_playlist_sheet.dart';
 import 'playlists_controller.dart';
 
@@ -61,6 +63,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   bool _loading = true;
   String? _error;
   bool _savingCurated = false;
+  bool _syncing = false;
 
   @override
   void initState() {
@@ -255,34 +258,115 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
       );
     }
 
-    return Stack(
-      children: [
-        if (heroCover.isNotEmpty)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 300,
-            child: IgnorePointer(
-              child: Stack(
+    final navCtrl = ref.read(navigationProvider.notifier);
+
+    return RefreshIndicator(
+      edgeOffset: widget.topInset + 56,
+      color: c.primary,
+      backgroundColor: c.card,
+      onRefresh: _loadTracks,
+      child: CustomScrollView(
+        slivers: [
+          SliverAppBar(
+            pinned: true,
+            expandedHeight: 280,
+            backgroundColor: c.background,
+            surfaceTintColor: Colors.transparent,
+            leading: IconButton(
+              onPressed: () =>
+                  navCtrl.back(),
+              tooltip: 'Back',
+              icon: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.42),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.arrow_back_rounded,
+                  size: 22,
+                  color: c.foreground,
+                ),
+              ),
+            ),
+            actions: [
+              IconButton(
+                onPressed: navCtrl.openSettings,
+                tooltip: 'Settings',
+                icon: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.42),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.settings_rounded,
+                    size: 21,
+                    color: c.foreground,
+                  ),
+                ),
+              ),
+            ],
+            flexibleSpace: FlexibleSpaceBar(
+              collapseMode: CollapseMode.parallax,
+              background: Stack(
                 fit: StackFit.expand,
                 children: [
-                  ImageFiltered(
-                    imageFilter: ImageFilter.blur(sigmaX: 38, sigmaY: 38),
-                    child: Opacity(
-                      opacity: 0.32,
-                      child: SongArtworkImage(url: heroCover),
+                  if (heroCover.isNotEmpty)
+                    ImageFiltered(
+                      imageFilter: ImageFilter.blur(sigmaX: 38, sigmaY: 38),
+                      child: Opacity(
+                        opacity: 0.42,
+                        child: SongArtworkImage(url: heroCover),
+                      ),
                     ),
-                  ),
                   DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          c.background.withValues(alpha: 0.2),
+                          c.primary.withValues(alpha: 0.42),
+                          c.background.withValues(alpha: 0.72),
                           c.background,
                         ],
+                        stops: const [0.0, 0.65, 1.0],
+                      ),
+                    ),
+                  ),
+                  SafeArea(
+                    bottom: false,
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 26),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: c.accent.withValues(alpha: 0.35),
+                              width: 1.2,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.55),
+                                blurRadius: 26,
+                                offset: const Offset(0, 12),
+                              ),
+                            ],
+                          ),
+                          child: localPl != null
+                              ? PlaylistMosaic(
+                                  covers: localPl.covers,
+                                  size: 196,
+                                  borderRadius: 10.5,
+                                )
+                              : SongArtwork(
+                                  url: heroCover,
+                                  width: 196,
+                                  height: 196,
+                                  borderRadius: 10.5,
+                                ),
+                        ),
                       ),
                     ),
                   ),
@@ -290,195 +374,215 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
               ),
             ),
           ),
-        RefreshIndicator(
-          edgeOffset: widget.topInset,
-          onRefresh: _loadTracks,
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(
-              14,
-              widget.topInset,
-              14,
-              widget.bottomInset,
-            ),
-            children: [
-              // Hero header
-              Column(
-                children: [
-                  if (localPl != null)
-                    PlaylistMosaic(
-                      covers: localPl.covers,
-                      size: 164,
-                      borderRadius: 24,
-                    )
-                  else
-                    SongArtwork(
-                      url: heroCover,
-                      width: 164,
-                      height: 164,
-                      borderRadius: 24,
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(14, 6, 14, widget.bottomInset),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                // Spotify-style left-aligned metadata + circular Play bar
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 25,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.6,
+                        color: c.foreground,
+                      ),
                     ),
-                  const SizedBox(height: 14),
-                  Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.4,
-                      color: c.foreground,
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: c.mutedForeground,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: c.mutedForeground),
-                  ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    alignment: WrapAlignment.center,
-                    children: [
-                      BouncyTap(
-                        haptic: true,
-                        onTap: _tracks.isEmpty
-                            ? null
-                            : () => widget.onPlayTracks(_tracks, shuffle: false),
-                        child: FilledButton.icon(
-                          onPressed: _tracks.isEmpty
-                              ? null
-                              : () =>
-                                  widget.onPlayTracks(_tracks, shuffle: false),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: c.primary,
-                            foregroundColor: c.primaryForeground,
-                            shape: const StadiumBorder(),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 11,
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        if (_tracks.isNotEmpty)
+                          IconButton(
+                            onPressed: () =>
+                                _downloadAll(localPl: localPl, curated: curated),
+                            tooltip: allDownloaded
+                                ? 'All tracks downloaded'
+                                : 'Download all',
+                            icon: Icon(
+                              allDownloaded
+                                  ? Icons.check_circle_rounded
+                                  : Icons.download_for_offline_rounded,
+                              size: 26,
+                              color: allDownloaded
+                                  ? c.primary
+                                  : c.mutedForeground,
                             ),
                           ),
-                          icon: const Icon(LucideIcons.play, size: 16),
-                          label: const Text(
-                            'Play all',
-                            style: TextStyle(fontWeight: FontWeight.w600),
+                        if (curated != null && _tracks.isNotEmpty)
+                          IconButton(
+                            onPressed: _savingCurated
+                                ? null
+                                : () async {
+                                    setState(() => _savingCurated = true);
+                                    await ref
+                                        .read(playlistsProvider.notifier)
+                                        .saveCuratedPlaylist(curated, _tracks);
+                                    if (mounted) {
+                                      setState(() => _savingCurated = false);
+                                    }
+                                  },
+                            tooltip: 'Save to Your Playlists',
+                            icon: Icon(
+                              Icons.bookmark_add_rounded,
+                              size: 24,
+                              color: c.primary,
+                            ),
                           ),
-                        ),
-                      ),
-                      BouncyTap(
-                        haptic: true,
-                        onTap: _tracks.isEmpty
-                            ? null
-                            : () => widget.onPlayTracks(_tracks, shuffle: true),
-                        child: OutlinedButton.icon(
-                          onPressed: _tracks.isEmpty
+                        if (localPl != null) ...[
+                          if (localPl.canAutoSync)
+                            IconButton(
+                              onPressed: _syncing
+                                  ? null
+                                  : () async {
+                                      setState(() => _syncing = true);
+                                      try {
+                                        await ref
+                                            .read(playlistsProvider.notifier)
+                                            .syncImportedPlaylist(localPl);
+                                        await _loadTracks();
+                                      } catch (e) {
+                                        ref.read(toastProvider.notifier).show(
+                                              'Sync failed: ${e.toString().replaceFirst('Exception: ', '')}',
+                                            );
+                                      } finally {
+                                        if (mounted) {
+                                          setState(() => _syncing = false);
+                                        }
+                                      }
+                                    },
+                              tooltip: 'Auto-pull latest tracks',
+                              icon: _syncing
+                                  ? SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: c.primary,
+                                      ),
+                                    )
+                                  : Icon(
+                                      Icons.sync_rounded,
+                                      size: 23,
+                                      color: c.primary,
+                                    ),
+                            ),
+                          IconButton(
+                            onPressed: () => _renameLocal(localPl),
+                            tooltip: 'Rename playlist',
+                            icon: Icon(
+                              Icons.edit_rounded,
+                              size: 22,
+                              color: c.mutedForeground,
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () async {
+                              await ref
+                                  .read(playlistsProvider.notifier)
+                                  .deletePlaylist(localPl.id, localPl.name);
+                              if (mounted) {
+                                ref.read(navigationProvider.notifier).back();
+                              }
+                            },
+                            tooltip: 'Delete playlist',
+                            icon: Icon(
+                              Icons.delete_rounded,
+                              size: 22,
+                              color: c.destructive,
+                            ),
+                          ),
+                        ],
+                        if (_tracks.isNotEmpty)
+                          IconButton(
+                            onPressed: () {
+                              final profile = ref.read(userProfileProvider);
+                              showSharePlaylistSheet(
+                                context,
+                                title: title,
+                                subtitle: subtitle,
+                                covers: localPl != null
+                                    ? localPl.covers
+                                    : (heroCover.isNotEmpty ? [heroCover] : const []),
+                                tracks: _tracks,
+                                creatorName: localPl != null
+                                    ? profile.displayName
+                                    : (curated?.creator ?? 'Songnest'),
+                                seedColor: c.artworkTint,
+                              );
+                            },
+                            tooltip: 'Share playlist PNG',
+                            icon: Icon(
+                              Icons.share_rounded,
+                              size: 22,
+                              color: c.mutedForeground,
+                            ),
+                          ),
+                        const Spacer(),
+                        BouncyTap(
+                          haptic: true,
+                          onTap: _tracks.isEmpty
                               ? null
                               : () =>
                                   widget.onPlayTracks(_tracks, shuffle: true),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: c.foreground,
-                            side: BorderSide(
-                              color: c.border.withValues(alpha: 0.7),
+                          child: IconButton(
+                            onPressed: _tracks.isEmpty
+                                ? null
+                                : () =>
+                                    widget.onPlayTracks(_tracks, shuffle: true),
+                            tooltip: 'Shuffle',
+                            icon: Icon(
+                              Icons.shuffle_rounded,
+                              size: 26,
+                              color: c.mutedForeground,
                             ),
-                            shape: const StadiumBorder(),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 11,
-                            ),
-                          ),
-                          icon: const Icon(LucideIcons.shuffle, size: 15),
-                          label: const Text('Shuffle'),
-                        ),
-                      ),
-                      if (_tracks.isNotEmpty)
-                        IconButton.outlined(
-                          onPressed: () =>
-                              _downloadAll(localPl: localPl, curated: curated),
-                          tooltip: allDownloaded
-                              ? 'All tracks downloaded'
-                              : 'Download all',
-                          style: IconButton.styleFrom(
-                            side: BorderSide(
-                              color: allDownloaded
-                                  ? c.primary.withValues(alpha: 0.7)
-                                  : c.border.withValues(alpha: 0.7),
-                            ),
-                          ),
-                          icon: Icon(
-                            allDownloaded
-                                ? LucideIcons.circleCheck
-                                : LucideIcons.download,
-                            size: 18,
-                            color: allDownloaded ? c.primary : c.foreground,
                           ),
                         ),
-                      if (curated != null && _tracks.isNotEmpty)
-                        IconButton.outlined(
-                          onPressed: _savingCurated
+                        const SizedBox(width: 6),
+                        BouncyTap(
+                          haptic: true,
+                          onTap: _tracks.isEmpty
                               ? null
-                              : () async {
-                                  setState(() => _savingCurated = true);
-                                  await ref
-                                      .read(playlistsProvider.notifier)
-                                      .saveCuratedPlaylist(curated, _tracks);
-                                  if (mounted) {
-                                    setState(() => _savingCurated = false);
-                                  }
-                                },
-                          tooltip: 'Save to Your Playlists',
-                          style: IconButton.styleFrom(
-                            side: BorderSide(
-                              color: c.border.withValues(alpha: 0.7),
+                              : () =>
+                                  widget.onPlayTracks(_tracks, shuffle: false),
+                          child: SizedBox(
+                            width: 54,
+                            height: 54,
+                            child: FilledButton(
+                              onPressed: _tracks.isEmpty
+                                  ? null
+                                  : () => widget.onPlayTracks(
+                                        _tracks,
+                                        shuffle: false,
+                                      ),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: c.primary,
+                                foregroundColor: c.primaryForeground,
+                                shape: const CircleBorder(),
+                                padding: EdgeInsets.zero,
+                              ),
+                              child: const Icon(
+                                Icons.play_arrow_rounded,
+                                size: 32,
+                              ),
                             ),
-                          ),
-                          icon: Icon(
-                            LucideIcons.bookmarkPlus,
-                            size: 18,
-                            color: c.primary,
-                          ),
-                        ),
-                      if (localPl != null) ...[
-                        IconButton.outlined(
-                          onPressed: () => _renameLocal(localPl),
-                          tooltip: 'Rename playlist',
-                          style: IconButton.styleFrom(
-                            side: BorderSide(
-                              color: c.border.withValues(alpha: 0.7),
-                            ),
-                          ),
-                          icon: Icon(
-                            LucideIcons.pencil,
-                            size: 17,
-                            color: c.foreground,
-                          ),
-                        ),
-                        IconButton.outlined(
-                          onPressed: () async {
-                            await ref
-                                .read(playlistsProvider.notifier)
-                                .deletePlaylist(localPl.id, localPl.name);
-                            if (mounted) {
-                              ref.read(navigationProvider.notifier).back();
-                            }
-                          },
-                          tooltip: 'Delete playlist',
-                          style: IconButton.styleFrom(
-                            side: BorderSide(
-                              color: c.destructive.withValues(alpha: 0.6),
-                            ),
-                          ),
-                          icon: Icon(
-                            LucideIcons.trash2,
-                            size: 17,
-                            color: c.destructive,
                           ),
                         ),
                       ],
-                    ],
-                  ),
-                ],
-              ),
+                    ),
+                  ],
+                ),
               if (isDownloadingPlaylist) ...[
                 const SizedBox(height: 16),
                 Container(
@@ -676,10 +780,11 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                       );
                     },
                   ),
-            ],
+              ]),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

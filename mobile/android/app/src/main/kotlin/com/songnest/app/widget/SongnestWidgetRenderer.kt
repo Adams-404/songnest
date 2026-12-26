@@ -155,7 +155,8 @@ object SongnestWidgetRenderer {
     ): RemoteViews {
         val views = RemoteViews(context.packageName, variant.layoutRes)
         val isLight = state.theme == "pure_light"
-        val effectiveAccent = state.accentColorArgb ?: state.primaryColorArgb
+        val effectiveAccent = state.accentColorArgb
+            ?: if (state.theme == "noir") 0xFF1ED760.toInt() else state.primaryColorArgb
 
         val titleColor = if (isLight) 0xFF1B1A20.toInt() else 0xFFFFF7F2.toInt()
         val artistColor = if (isLight) 0xFF5F5D6B.toInt() else 0xCCDED5E4.toInt()
@@ -429,6 +430,10 @@ object SongnestWidgetRenderer {
                 val end = ColorUtils.setAlphaComponent(0xFFF2EFEA.toInt(), alpha)
                 paint.shader = LinearGradient(0f, 0f, width.toFloat(), height.toFloat(), start, end, Shader.TileMode.CLAMP)
                 borderPaint.color = ColorUtils.setAlphaComponent(0xFF000000.toInt(), 26)
+            }
+            "noir" -> {
+                paint.color = ColorUtils.setAlphaComponent(0xFF121212.toInt(), alpha)
+                borderPaint.color = ColorUtils.setAlphaComponent(0xFFFFFFFF.toInt(), 30)
             }
             "amoled" -> {
                 paint.color = ColorUtils.setAlphaComponent(0xFF000000.toInt(), alpha)

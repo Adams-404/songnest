@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -92,60 +94,170 @@ class SearchScreen extends ConsumerWidget {
           ),
         );
       } else if (search.query.trim().isEmpty) {
+        // Official Spotify Browse All solid flat category colors + solid filled icons
+        const browseCategories = [
+          ('Afrobeats', 'afrobeats', Icons.local_fire_department_rounded, Color(0xFF006450)),
+          ('Hip-Hop', 'hip hop', Icons.mic_rounded, Color(0xFFBA5D07)),
+          ('Pop Hits', 'pop hits', Icons.auto_awesome_rounded, Color(0xFFDC148C)),
+          ('R&B & Soul', 'r&b soul', Icons.favorite_rounded, Color(0xFF8D67AB)),
+          ('Electronic', 'electronic dance', Icons.podcasts_rounded, Color(0xFF0D73EC)),
+          ('Chill & Lo-Fi', 'lofi chill', Icons.nights_stay_rounded, Color(0xFF1E3264)),
+          ('Rock & Alt', 'rock indie', Icons.music_note_rounded, Color(0xFFE91429)),
+          ('Workout', 'workout energy', Icons.bolt_rounded, Color(0xFF503750)),
+        ];
+
         body = ListView(
-          padding: EdgeInsets.fromLTRB(16, topInset, 16, bottomInset),
+          padding: EdgeInsets.fromLTRB(14, topInset + 4, 14, bottomInset),
           children: [
             if (search.history.isNotEmpty) ...[
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'RECENT SEARCHES',
+                    'Recent searches',
                     style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 2.2,
-                      color: c.mutedForeground,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.2,
+                      color: c.foreground,
                     ),
                   ),
                   TextButton(
                     onPressed: searchCtrl.clearHistory,
                     child: Text(
                       'Clear',
-                      style: TextStyle(fontSize: 12.5, color: c.primary),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: c.mutedForeground,
+                      ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final q in search.history)
-                    InputChip(
-                      label: Text(q),
-                      labelStyle: TextStyle(fontSize: 13, color: c.foreground),
-                      backgroundColor: c.card,
-                      side: BorderSide(color: c.border.withValues(alpha: 0.5)),
-                      shape: const StadiumBorder(),
-                      onPressed: () {
-                        FocusScope.of(context).unfocus();
-                        searchCtrl.runSearch(q);
-                      },
-                      onDeleted: () => searchCtrl.removeHistory(q),
-                      deleteIconColor: c.mutedForeground,
+              for (final q in search.history)
+                ListTile(
+                  dense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 2),
+                  leading: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: c.muted,
+                      borderRadius: BorderRadius.circular(4),
                     ),
-                ],
-              ),
-              const SizedBox(height: 24),
+                    child: Icon(
+                      Icons.history_rounded,
+                      size: 22,
+                      color: c.mutedForeground,
+                    ),
+                  ),
+                  title: Text(
+                    q,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: c.foreground,
+                    ),
+                  ),
+                  trailing: IconButton(
+                    onPressed: () => searchCtrl.removeHistory(q),
+                    tooltip: 'Remove search',
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 20,
+                      color: c.mutedForeground,
+                    ),
+                  ),
+                  onTap: () {
+                    FocusScope.of(context).unfocus();
+                    searchCtrl.runSearch(q);
+                  },
+                ),
+              const SizedBox(height: 16),
             ],
-            const EmptyState(
-              icon: LucideIcons.search,
-              buddyMood: VinylBuddyMood.searching,
-              variant: EmptyStateVariant.inline,
-              title: 'Search songs, albums, artists & playlists',
-              body: 'Type anything above to explore the full catalog.',
+            Text(
+              'Browse all',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.2,
+                color: c.foreground,
+              ),
+            ),
+            const SizedBox(height: 12),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: browseCategories.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: 1.78,
+              ),
+              itemBuilder: (context, idx) {
+                final cat = browseCategories[idx];
+                return BouncyTap(
+                  haptic: true,
+                  onTap: () {
+                    FocusScope.of(context).unfocus();
+                    searchCtrl.runSearch(cat.$2);
+                  },
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: Container(
+                      color: cat.$4,
+                      child: Stack(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 12, 48, 10),
+                            child: Text(
+                              cat.$1,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.2,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            right: -10,
+                            bottom: -8,
+                            child: Transform.rotate(
+                              angle: 25 * math.pi / 180,
+                              child: Container(
+                                width: 64,
+                                height: 64,
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.24),
+                                  borderRadius: BorderRadius.circular(4),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.3),
+                                      blurRadius: 6,
+                                    ),
+                                  ],
+                                ),
+                                child: Icon(
+                                  cat.$3,
+                                  size: 32,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
           ],
         );

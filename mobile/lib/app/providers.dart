@@ -121,6 +121,50 @@ final themePaletteProvider =
   ThemePaletteController.new,
 );
 
+class FontFamilyController extends Notifier<SongnestFont> {
+  @override
+  SongnestFont build() => ref.watch(prefsStoreProvider).getFont();
+
+  Future<void> setFont(SongnestFont font) async {
+    state = font;
+    await ref.read(prefsStoreProvider).setFont(font);
+  }
+}
+
+final fontFamilyProvider = NotifierProvider<FontFamilyController, SongnestFont>(
+  FontFamilyController.new,
+);
+
+class HideLyricsSyncControlsController extends Notifier<bool> {
+  @override
+  bool build() => ref.watch(prefsStoreProvider).getHideLyricsSyncControls();
+
+  Future<void> setHidden(bool hidden) async {
+    state = hidden;
+    await ref.read(prefsStoreProvider).setHideLyricsSyncControls(hidden);
+  }
+}
+
+final hideLyricsSyncControlsProvider =
+    NotifierProvider<HideLyricsSyncControlsController, bool>(
+  HideLyricsSyncControlsController.new,
+);
+
+class OnboardingCompletedController extends Notifier<bool> {
+  @override
+  bool build() => ref.watch(prefsStoreProvider).getOnboardingCompleted();
+
+  Future<void> setCompleted(bool completed) async {
+    state = completed;
+    await ref.read(prefsStoreProvider).setOnboardingCompleted(completed);
+  }
+}
+
+final onboardingCompletedProvider =
+    NotifierProvider<OnboardingCompletedController, bool>(
+  OnboardingCompletedController.new,
+);
+
 class DynamicArtworkAccentController extends Notifier<bool> {
   @override
   bool build() => ref.watch(prefsStoreProvider).getDynamicArtworkAccent();

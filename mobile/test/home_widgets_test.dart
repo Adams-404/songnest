@@ -122,7 +122,7 @@ void main() {
 
     // Select Nothing Dots font & verify persistence
     await tester.scrollUntilVisible(
-      find.text('Nothing Dots'),
+      find.text('Retro Pixel'),
       200,
       scrollable: find.byType(Scrollable).first,
     );

@@ -39,7 +39,13 @@ class HomeWidgetLivePreview extends StatelessWidget {
     final isLight = effectiveTheme == HomeWidgetTheme.pureLight;
     final artPrimary = Color(snapshot.primaryColorArgb);
     final artSecondary = Color(snapshot.secondaryColorArgb);
-    final accent = config.accentPreset.color ?? artPrimary;
+    final accent = config.accentPreset.color ??
+        (effectiveTheme == HomeWidgetTheme.noir
+            ? const Color(0xFF1ED760)
+            : artPrimary);
+    final secondaryAccent = effectiveTheme == HomeWidgetTheme.noir
+        ? const Color(0xFF1DB954)
+        : artSecondary;
 
     final titleColor = isLight ? const Color(0xFF1B1A20) : const Color(0xFFFFF7F2);
     final artistColor =
@@ -74,7 +80,7 @@ class HomeWidgetLivePreview extends StatelessWidget {
           artistColor: artistColor,
           iconColor: iconColor,
           accent: accent,
-          secondary: artSecondary,
+          secondary: secondaryAccent,
           playIconColor: playIconColor,
           onPlayPause: onPlayPause,
           onNext: onNext,
@@ -96,7 +102,7 @@ class HomeWidgetLivePreview extends StatelessWidget {
           artistColor: artistColor,
           iconColor: iconColor,
           accent: accent,
-          secondary: artSecondary,
+          secondary: secondaryAccent,
           playIconColor: playIconColor,
           onPlayPause: onPlayPause,
           onNext: onNext,
@@ -177,6 +183,14 @@ class HomeWidgetLivePreview extends StatelessWidget {
   }) {
     final a = opacity.clamp(0.35, 1.0);
     return switch (theme) {
+      HomeWidgetTheme.noir => BoxDecoration(
+          borderRadius: radius,
+          color: const Color(0xFF121212).withValues(alpha: a),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.12),
+            width: 1.0,
+          ),
+        ),
       HomeWidgetTheme.pureLight => BoxDecoration(
           borderRadius: radius,
           gradient: LinearGradient(

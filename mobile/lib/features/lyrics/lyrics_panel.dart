@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/music_api_client.dart';
@@ -12,8 +11,22 @@ import '../../core/api/music_backend.dart';
 import '../../core/artwork/artwork_color_extractor.dart';
 import '../../core/models/music_models.dart';
 import '../../core/theme/songnest_theme.dart';
-import '../../shared/widgets/sparkles_text.dart';
 import '../player/player_controller.dart';
+
+/// Computes a rich, vibrant Spotify-style solid Lyrics surface color from
+/// cover artwork (clamped to medium-deep lightness so both pure white active
+/// lines and dark ink upcoming lines remain crisp and legible).
+Color spotifyLyricsSurfaceColor(Color? seed) {
+  if (seed == null ||
+      seed.toARGB32() == ArtworkPalette.fallback.first.toARGB32()) {
+    return const Color(0xFF2D6659);
+  }
+  final hsl = HSLColor.fromColor(seed);
+  return hsl
+      .withSaturation(hsl.saturation.clamp(0.46, 0.68))
+      .withLightness(hsl.lightness.clamp(0.36, 0.43))
+      .toColor();
+}
 
 enum LyricsViewStatus {
   loading,
@@ -24,22 +37,27 @@ enum LyricsViewStatus {
   error,
 }
 
-/// Time-synced lyrics panel driven by a 60fps `Ticker` + `playbackTimeProvider`
-/// with smooth interpolation, off-screen lazy ListView centering, persistent
-/// `±100ms` offset calibration, and one-tap fresh re-matching.
+/// Authentic Spotify-style time-synced lyrics panel driven by a 60fps `Ticker`
+/// + `playbackTimeProvider` with smooth interpolation, off-screen lazy
+/// ListView centering, sleek translucent `±100ms` offset calibration pill, and
+/// one-tap fresh re-matching.
 class LyricsPanel extends ConsumerStatefulWidget {
   const LyricsPanel({
     super.key,
     required this.track,
     this.large = true,
     this.edgeFade = false,
+    this.onColoredSurface = false,
     this.maxHeight,
+    this.onShareLines,
   });
 
   final Song track;
   final bool large;
   final bool edgeFade;
+  final bool onColoredSurface;
   final double? maxHeight;
+  final void Function(List<String> lines, int activeIndex)? onShareLines;
 
   @override
   ConsumerState<LyricsPanel> createState() => _LyricsPanelState();
@@ -54,7 +72,6 @@ class _LyricsPanelState extends ConsumerState<LyricsPanel>
   int _activeIndex = -1;
   bool _savingOffset = false;
   String? _errorMsg;
-  ArtworkPalette _palette = ArtworkPalette.fallback;
 
   late final Ticker _ticker;
   final ScrollController _scrollCtrl = ScrollController();
@@ -104,18 +121,6 @@ class _LyricsPanelState extends ConsumerState<LyricsPanel>
       _userDragging = false;
       _lineKeys.clear();
     });
-
-    // Extract artwork palette concurrently for SparklesText.
-    unawaited(
-      ref
-          .read(artworkColorExtractorProvider)
-          .extractFromUrl(track.coverUrl)
-          .then((palette) {
-        if (mounted && gen == _fetchGen) {
-          setState(() => _palette = palette);
-        }
-      }),
-    );
 
     // Fill duration from active audio player if track metadata had 0s.
     final liveDurSecs = ref.read(playbackTimeProvider).duration.inSeconds;
@@ -188,8 +193,6 @@ class _LyricsPanelState extends ConsumerState<LyricsPanel>
       _lastPosSyncAt = DateTime.now();
     }
     if (!playing) return enginePosMs;
-    // Smoothly interpolate between audio engine position ticks (~200ms) without
-    // overshooting during buffering or stalls.
     final delta = DateTime.now().difference(_lastPosSyncAt).inMilliseconds;
     return enginePosMs + delta.clamp(0, 350);
   }
@@ -225,17 +228,14 @@ class _LyricsPanelState extends ConsumerState<LyricsPanel>
       if (ctx != null) {
         Scrollable.ensureVisible(
           ctx,
-          alignment: 0.40,
+          alignment: 0.34,
           duration: context.reduceMotion
               ? Duration.zero
-              : const Duration(milliseconds: 300),
+              : const Duration(milliseconds: 340),
           curve: Curves.easeOutCubic,
         );
         return;
       }
-      // Target item isn't built yet by lazy ListView.builder (e.g. after seek
-      // or opening lyrics mid-song): jump to approximate scroll offset first,
-      // then center precisely once rendered.
       if (_scrollCtrl.hasClients && _lines.isNotEmpty) {
         final maxExt = _scrollCtrl.position.maxScrollExtent;
         if (maxExt > 0) {
@@ -248,10 +248,10 @@ class _LyricsPanelState extends ConsumerState<LyricsPanel>
             if (builtCtx != null) {
               Scrollable.ensureVisible(
                 builtCtx,
-                alignment: 0.40,
+                alignment: 0.34,
                 duration: context.reduceMotion
                     ? Duration.zero
-                    : const Duration(milliseconds: 220),
+                    : const Duration(milliseconds: 240),
                 curve: Curves.easeOutCubic,
               );
             }
@@ -295,6 +295,15 @@ class _LyricsPanelState extends ConsumerState<LyricsPanel>
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final hideSyncBar = ref.watch(hideLyricsSyncControlsProvider);
+    final onColor = widget.onColoredSurface;
+    final primaryInk = onColor ? Colors.white : c.foreground;
+    final secondaryInk = onColor
+        ? Colors.white.withValues(alpha: 0.72)
+        : c.mutedForeground;
+    final upcomingInk = onColor
+        ? Colors.black.withValues(alpha: 0.56)
+        : c.mutedForeground.withValues(alpha: 0.52);
 
     // Keep Ticker synced when play/pause or seek occurs.
     ref.listen<bool>(playerProvider.select((s) => s.playing), (_, _) {
@@ -310,41 +319,63 @@ class _LyricsPanelState extends ConsumerState<LyricsPanel>
     switch (_status) {
       case LyricsViewStatus.loading:
         return Padding(
-          padding: EdgeInsets.symmetric(vertical: widget.large ? 48 : 20),
-          child: Center(
-            child: Text(
-              'Finding lyrics…',
-              style: TextStyle(
-                fontSize: widget.large ? 16 : 14,
-                fontWeight: FontWeight.w600,
-                color: c.mutedForeground,
+          padding: EdgeInsets.symmetric(
+            vertical: widget.large ? 44 : 20,
+            horizontal: 6,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _ShimmerLine(widthFactor: 0.82, onColor: onColor),
+              const SizedBox(height: 14),
+              _ShimmerLine(widthFactor: 0.64, onColor: onColor),
+              const SizedBox(height: 14),
+              _ShimmerLine(widthFactor: 0.74, onColor: onColor),
+              const SizedBox(height: 18),
+              Text(
+                'Finding lyrics…',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: secondaryInk,
+                ),
               ),
-            ),
+            ],
           ),
         );
 
       case LyricsViewStatus.instrumental:
         return Padding(
-          padding: EdgeInsets.symmetric(vertical: widget.large ? 52 : 24),
+          padding: EdgeInsets.symmetric(vertical: widget.large ? 56 : 26),
           child: Center(
-            child: SparklesText(
-              text: 'INSTRUMENTAL',
-              sparklesCount: widget.large ? 12 : 8,
-              colors: _palette,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: widget.large ? 24 : 16,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 4.0,
-                color: c.mutedForeground,
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.music_note_rounded,
+                  size: widget.large ? 38 : 28,
+                  color: primaryInk.withValues(alpha: 0.85),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'INSTRUMENTAL',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: widget.large ? 22 : 16,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 3.0,
+                    color: primaryInk,
+                  ),
+                ),
+              ],
             ),
           ),
         );
 
       case LyricsViewStatus.missing:
         return Padding(
-          padding: EdgeInsets.symmetric(vertical: widget.large ? 40 : 18),
+          padding: EdgeInsets.symmetric(vertical: widget.large ? 44 : 20),
           child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -352,28 +383,28 @@ class _LyricsPanelState extends ConsumerState<LyricsPanel>
                 Text(
                   'No lyrics found',
                   style: TextStyle(
-                    fontSize: widget.large ? 16 : 14,
-                    fontWeight: FontWeight.w600,
-                    color: c.mutedForeground,
+                    fontSize: widget.large ? 19 : 15.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                    color: primaryInk,
                   ),
                 ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
+                const SizedBox(height: 14),
+                FilledButton.icon(
                   onPressed: () => _loadForTrack(widget.track, fresh: true),
-                  style: OutlinedButton.styleFrom(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: onColor ? Colors.white : c.primary,
+                    foregroundColor: onColor ? Colors.black : c.primaryForeground,
                     shape: const StadiumBorder(),
-                    side: BorderSide(
-                      color: c.border.withValues(alpha: 0.8),
-                      width: 1.6,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 10,
                     ),
                   ),
-                  icon: Icon(LucideIcons.refreshCw, size: 14, color: c.foreground),
-                  label: Text(
+                  icon: const Icon(Icons.sync_rounded, size: 17),
+                  label: const Text(
                     'Search again',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: c.foreground,
-                    ),
+                    style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
               ],
@@ -383,37 +414,36 @@ class _LyricsPanelState extends ConsumerState<LyricsPanel>
 
       case LyricsViewStatus.error:
         return Padding(
-          padding: EdgeInsets.symmetric(vertical: widget.large ? 40 : 18),
+          padding: EdgeInsets.symmetric(vertical: widget.large ? 44 : 20),
           child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  _errorMsg ?? 'Lyrics unavailable — check connection.',
+                  _errorMsg ?? "Couldn't load lyrics — check connection.",
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: widget.large ? 15 : 13.5,
-                    fontWeight: FontWeight.w500,
-                    color: c.mutedForeground,
+                    fontSize: widget.large ? 17 : 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: primaryInk,
                   ),
                 ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
+                const SizedBox(height: 14),
+                FilledButton.icon(
                   onPressed: () => _loadForTrack(widget.track, fresh: true),
-                  style: OutlinedButton.styleFrom(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: onColor ? Colors.white : c.primary,
+                    foregroundColor: onColor ? Colors.black : c.primaryForeground,
                     shape: const StadiumBorder(),
-                    side: BorderSide(
-                      color: c.border.withValues(alpha: 0.8),
-                      width: 1.6,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 10,
                     ),
                   ),
-                  icon: Icon(LucideIcons.refreshCw, size: 14, color: c.foreground),
-                  label: Text(
+                  icon: const Icon(Icons.sync_rounded, size: 17),
+                  label: const Text(
                     'Retry',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: c.foreground,
-                    ),
+                    style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
               ],
@@ -423,47 +453,68 @@ class _LyricsPanelState extends ConsumerState<LyricsPanel>
 
       case LyricsViewStatus.plain:
         final plainScroll = SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'UNSYNCED LYRICS',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.8,
-                      color: c.mutedForeground,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: onColor
+                          ? Colors.black.withValues(alpha: 0.24)
+                          : c.muted,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      'Unsynced',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: primaryInk,
+                      ),
                     ),
                   ),
                   TextButton.icon(
                     onPressed: () => _loadForTrack(widget.track, fresh: true),
                     style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
+                      backgroundColor: onColor
+                          ? Colors.black.withValues(alpha: 0.24)
+                          : c.muted,
+                      foregroundColor: primaryInk,
+                      shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    icon: Icon(LucideIcons.refreshCw, size: 13, color: c.primary),
-                    label: Text(
+                    icon: const Icon(Icons.sync_rounded, size: 14),
+                    label: const Text(
                       'Find synced',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: c.primary,
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 12),
               Text(
                 _plain ?? '',
                 style: TextStyle(
-                  fontSize: widget.large ? 19 : 15.5,
-                  fontWeight: FontWeight.w600,
-                  height: widget.large ? 1.8 : 1.6,
-                  color: c.foreground.withValues(alpha: 0.92),
+                  fontSize: widget.large ? 22 : 17.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                  height: widget.large ? 1.5 : 1.48,
+                  color: primaryInk,
                 ),
               ),
             ],
@@ -485,8 +536,8 @@ class _LyricsPanelState extends ConsumerState<LyricsPanel>
           child: ListView.builder(
             controller: _scrollCtrl,
             padding: EdgeInsets.symmetric(
-              horizontal: widget.large ? 8 : 10,
-              vertical: widget.large ? 28 : 12,
+              horizontal: widget.large ? 6 : 2,
+              vertical: widget.large ? 28 : 10,
             ),
             itemCount: _lines.length,
             itemBuilder: (context, i) {
@@ -496,21 +547,19 @@ class _LyricsPanelState extends ConsumerState<LyricsPanel>
               final displayText =
                   line.text.trim().isEmpty ? '· · ·' : line.text;
 
-              final lineStyle = TextStyle(
-                fontSize: widget.large ? (isActive ? 25 : 22) : 16,
-                height: widget.large ? 1.38 : 1.42,
-                fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
-                letterSpacing: widget.large ? -0.4 : -0.1,
-                color: isActive
-                    ? c.foreground
-                    : isPast
-                        ? c.mutedForeground.withValues(alpha: 0.45)
-                        : c.mutedForeground.withValues(alpha: 0.80),
-              );
+              final Color lineColor;
+              if (isActive) {
+                lineColor = primaryInk;
+              } else if (isPast) {
+                lineColor = secondaryInk;
+              } else {
+                lineColor = upcomingInk;
+              }
 
               return KeyedSubtree(
                 key: _lineKeys[i],
-                child: InkWell(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: () {
                     setState(() {
                       _activeIndex = i;
@@ -519,33 +568,24 @@ class _LyricsPanelState extends ConsumerState<LyricsPanel>
                     ref.read(playerProvider.notifier).seekToMs(line.ms);
                     _scrollActiveIntoView(i, force: true);
                   },
-                  borderRadius: BorderRadius.circular(14),
-                  child: AnimatedContainer(
-                    duration: context.reduceMotion
-                        ? Duration.zero
-                        : const Duration(milliseconds: 220),
+                  child: Padding(
                     padding: EdgeInsets.symmetric(
-                      horizontal: widget.large ? 12 : 8,
                       vertical: widget.large ? 10 : 7,
                     ),
-                    decoration: isActive
-                        ? BoxDecoration(
-                            color: c.primary.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: c.primary.withValues(alpha: 0.35),
-                              width: 1.5,
-                            ),
-                          )
-                        : null,
-                    child: isActive
-                        ? SparklesText(
-                            text: displayText,
-                            sparklesCount: widget.large ? 10 : 6,
-                            colors: _palette,
-                            style: lineStyle,
-                          )
-                        : Text(displayText, style: lineStyle),
+                    child: AnimatedDefaultTextStyle(
+                      duration: context.reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      style: TextStyle(
+                        fontSize: widget.large ? 26.5 : 19.5,
+                        height: 1.32,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: widget.large ? -0.55 : -0.35,
+                        color: lineColor,
+                      ),
+                      child: Text(displayText),
+                    ),
                   ),
                 ),
               );
@@ -564,7 +604,7 @@ class _LyricsPanelState extends ConsumerState<LyricsPanel>
                 Colors.black,
                 Colors.transparent,
               ],
-              stops: [0.0, 0.08, 0.92, 1.0],
+              stops: [0.0, 0.08, 0.90, 1.0],
             ).createShader(bounds),
             blendMode: BlendMode.dstIn,
             child: list,
@@ -579,80 +619,57 @@ class _LyricsPanelState extends ConsumerState<LyricsPanel>
               Positioned.fill(child: list),
             if (_userDragging && _activeIndex >= 0)
               Positioned(
-                right: 12,
-                bottom: 10,
+                right: 6,
+                bottom: 8,
                 child: FilledButton.icon(
                   onPressed: () {
                     setState(() => _userDragging = false);
                     _scrollActiveIntoView(_activeIndex, force: true);
                   },
                   style: FilledButton.styleFrom(
-                    backgroundColor: c.primary,
-                    foregroundColor: c.primaryForeground,
+                    backgroundColor: onColor ? Colors.white : c.primary,
+                    foregroundColor: onColor ? Colors.black : c.primaryForeground,
                     shape: const StadiumBorder(),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 8,
                     ),
-                    minimumSize: const Size(0, 36),
+                    minimumSize: const Size(0, 34),
                   ),
-                  icon: const Icon(LucideIcons.locateFixed, size: 14),
+                  icon: const Icon(Icons.my_location_rounded, size: 15),
                   label: const Text(
-                    'Sync to current',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                    'Sync',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
                   ),
                 ),
               ),
           ],
         );
 
-        final offsetBar = Padding(
-          padding: const EdgeInsets.only(top: 10),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _OffsetPillButton(
-                label: '100ms',
-                icon: LucideIcons.minus,
-                disabled: _savingOffset,
-                onTap: () => _nudgeOffset(-100),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _offsetMs == 0
-                        ? 'in sync'
-                        : '${_offsetMs > 0 ? '+' : ''}${_offsetMs}ms',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: c.mutedForeground,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+        final offsetBar = hideSyncBar
+            ? const SizedBox.shrink()
+            : Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Center(
+                  child: _SpotifySyncPill(
+                    offsetMs: _offsetMs,
+                    disabled: _savingOffset,
+                    onColoredSurface: onColor,
+                    onMinus: () => _nudgeOffset(-100),
+                    onPlus: () => _nudgeOffset(100),
+                    onRematch: () => _loadForTrack(widget.track, fresh: true),
+                    onShare: widget.onShareLines == null
+                        ? null
+                        : () => widget.onShareLines!(
+                              _lines
+                                  .map((l) => l.text.trim())
+                                  .where((t) => t.isNotEmpty)
+                                  .toList(),
+                              _activeIndex,
+                            ),
                   ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    onPressed: () => _loadForTrack(widget.track, fresh: true),
-                    tooltip: 'Re-match lyrics',
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(
-                      LucideIcons.refreshCw,
-                      size: 14,
-                      color: c.mutedForeground,
-                    ),
-                  ),
-                ],
-              ),
-              _OffsetPillButton(
-                label: '100ms',
-                icon: LucideIcons.plus,
-                disabled: _savingOffset,
-                onTap: () => _nudgeOffset(100),
-              ),
-            ],
-          ),
-        );
+                ),
+              );
 
         if (widget.maxHeight != null) {
           return Column(
@@ -673,36 +690,168 @@ class _LyricsPanelState extends ConsumerState<LyricsPanel>
   }
 }
 
-class _OffsetPillButton extends StatelessWidget {
-  const _OffsetPillButton({
-    required this.label,
+/// Compact Spotify-style floating translucent pill for ±100ms timing sync and
+/// one-tap LRCLIB lyrics re-match.
+class _SpotifySyncPill extends StatelessWidget {
+  const _SpotifySyncPill({
+    required this.offsetMs,
+    required this.disabled,
+    required this.onColoredSurface,
+    required this.onMinus,
+    required this.onPlus,
+    required this.onRematch,
+    this.onShare,
+  });
+
+  final int offsetMs;
+  final bool disabled;
+  final bool onColoredSurface;
+  final VoidCallback onMinus;
+  final VoidCallback onPlus;
+  final VoidCallback onRematch;
+  final VoidCallback? onShare;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final pillBg = onColoredSurface
+        ? Colors.black.withValues(alpha: 0.28)
+        : c.card;
+    final fg = onColoredSurface ? Colors.white : c.foreground;
+    final muted = onColoredSurface
+        ? Colors.white.withValues(alpha: 0.78)
+        : c.mutedForeground;
+    final divider = onColoredSurface
+        ? Colors.white.withValues(alpha: 0.16)
+        : c.border;
+
+    return Container(
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: BoxDecoration(
+        color: pillBg,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: divider, width: 1),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _SyncNudgeChip(
+            icon: Icons.remove_rounded,
+            label: '100ms',
+            fg: fg,
+            disabled: disabled,
+            onTap: onMinus,
+          ),
+          Container(width: 1, height: 16, color: divider),
+          Padding(
+            padding: const EdgeInsets.only(left: 10, right: 2),
+            child: Text(
+              offsetMs == 0
+                  ? 'in sync'
+                  : '${offsetMs > 0 ? '+' : ''}${offsetMs}ms',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: offsetMs == 0 ? muted : fg,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: disabled ? null : onRematch,
+            tooltip: 'Re-match lyrics',
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.all(6),
+            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+            icon: Icon(Icons.sync_rounded, size: 16, color: fg),
+          ),
+          Container(width: 1, height: 16, color: divider),
+          _SyncNudgeChip(
+            icon: Icons.add_rounded,
+            label: '100ms',
+            fg: fg,
+            disabled: disabled,
+            onTap: onPlus,
+          ),
+          if (onShare != null) ...[
+            Container(width: 1, height: 16, color: divider),
+            IconButton(
+              onPressed: onShare,
+              tooltip: 'Share lyrics PNG',
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.all(6),
+              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+              icon: Icon(Icons.share_rounded, size: 15, color: fg),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SyncNudgeChip extends StatelessWidget {
+  const _SyncNudgeChip({
     required this.icon,
+    required this.label,
+    required this.fg,
     required this.disabled,
     required this.onTap,
   });
 
-  final String label;
   final IconData icon;
+  final String label;
+  final Color fg;
   final bool disabled;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return OutlinedButton.icon(
-      onPressed: disabled ? null : onTap,
-      style: OutlinedButton.styleFrom(
-        backgroundColor: c.card.withValues(alpha: 0.78),
-        foregroundColor: c.foreground,
-        side: BorderSide(color: c.border.withValues(alpha: 0.8), width: 1.6),
-        shape: const StadiumBorder(),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        minimumSize: const Size(0, 36),
+    return InkWell(
+      onTap: disabled ? null : onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: fg),
+            const SizedBox(width: 3),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: fg,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
       ),
-      icon: Icon(icon, size: 14),
-      label: Text(
-        label,
-        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+    );
+  }
+}
+
+class _ShimmerLine extends StatelessWidget {
+  const _ShimmerLine({required this.widthFactor, required this.onColor});
+
+  final double widthFactor;
+  final bool onColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return FractionallySizedBox(
+      widthFactor: widthFactor,
+      child: Container(
+        height: 18,
+        decoration: BoxDecoration(
+          color: onColor
+              ? Colors.white.withValues(alpha: 0.18)
+              : context.colors.muted,
+          borderRadius: BorderRadius.circular(6),
+        ),
       ),
     );
   }

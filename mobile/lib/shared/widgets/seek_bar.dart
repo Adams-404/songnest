@@ -91,45 +91,42 @@ class _SongnestSeekBarState extends State<SongnestSeekBar> {
                       ),
                     ),
                   ),
-                Container(
-                  height: widget.barHeight,
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  height: dragging ? widget.barHeight + 2 : widget.barHeight,
                   width: width,
                   decoration: BoxDecoration(
                     color: c.foreground.withValues(alpha: 0.22),
                     borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: c.border.withValues(alpha: 0.45),
-                      width: 1.0,
-                    ),
                   ),
                   child: FractionallySizedBox(
                     alignment: Alignment.centerLeft,
                     widthFactor: ratio,
                     child: Container(
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [c.primary, c.accent],
-                        ),
+                        color: c.foreground,
                         borderRadius: BorderRadius.circular(999),
                       ),
                     ),
                   ),
                 ),
-                if (dragging || widget.barHeight >= 6)
+                if (dragging || widget.barHeight >= 3.5)
                   Positioned(
-                    left: (ratio * width - (dragging ? 8 : 6))
-                        .clamp(0.0, (width - (dragging ? 16 : 12)).clamp(0.0, width)),
-                    child: Container(
-                      width: dragging ? 16 : 12,
-                      height: dragging ? 16 : 12,
+                    left: (ratio * width - (dragging ? 7.5 : 5.5)).clamp(
+                      0.0,
+                      (width - (dragging ? 15 : 11)).clamp(0.0, width),
+                    ),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 120),
+                      width: dragging ? 15 : 11,
+                      height: dragging ? 15 : 11,
                       decoration: BoxDecoration(
                         color: c.foreground,
                         shape: BoxShape.circle,
-                        border: Border.all(color: c.primary, width: 2.0),
                         boxShadow: [
                           BoxShadow(
-                            color: c.primary.withValues(alpha: 0.4),
-                            blurRadius: 6,
+                            color: Colors.black.withValues(alpha: 0.35),
+                            blurRadius: 4,
                           ),
                         ],
                       ),
@@ -144,26 +141,42 @@ class _SongnestSeekBarState extends State<SongnestSeekBar> {
   }
 }
 
-/// Thin seek bar between `MiniPlayer` and `MobileNav` (shown only when
-/// playing with valid duration, mirroring `web/src/components/mobile-seek-bar.tsx`).
+/// Spotify-style razor-thin 2.4px progress bar flush along the bottom edge of
+/// the floating MiniPlayer.
 class MobileSeekBar extends ConsumerWidget {
   const MobileSeekBar({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final playing = ref.watch(playerProvider.select((s) => s.playing));
+    final c = context.colors;
+    final hasTrack = ref.watch(playerProvider.select((s) => s.currentTrack != null));
     final time = ref.watch(playbackTimeProvider);
     final dur = time.durationSeconds;
-    if (!playing || dur <= 0) return const SizedBox.shrink();
+    if (!hasTrack || dur <= 0) return const SizedBox.shrink();
 
+    final ratio = (time.positionSeconds / dur).clamp(0.0, 1.0);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      child: SongnestSeekBar(
-        value: (time.positionSeconds / dur).clamp(0.0, 1.0),
-        durationSeconds: dur,
-        barHeight: 4.5,
-        showTimePill: false,
-        onSeek: (r) => ref.read(playerProvider.notifier).seekToRatio(r),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(999),
+        child: SizedBox(
+          height: 2.0,
+          width: double.infinity,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: ColoredBox(
+                  color: c.foreground.withValues(alpha: 0.24),
+                ),
+              ),
+              FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: ratio,
+                child: ColoredBox(color: c.foreground),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

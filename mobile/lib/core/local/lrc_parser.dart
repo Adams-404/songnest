@@ -4,7 +4,7 @@ import 'package:http/http.dart' as http;
 import '../models/music_models.dart';
 
 const String kLrclibBase = 'https://lrclib.net';
-const String kLrclibUserAgent = 'Songnest v0.6.1 (songnest.smasduq.xyz)';
+const String kLrclibUserAgent = 'Songnest v0.7.0 (songnest.smasduq.xyz)';
 
 const List<String> _kVersionBits = [
   'remaster',

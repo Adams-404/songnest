@@ -705,6 +705,12 @@ class SpotifyImporter {
     );
   }
 
+  Future<List<SpotifyPreviewItem>> matchTracks(
+    List<SpotifyTrackInfo> tracks, {
+    SpotifyProgressCallback? onProgress,
+  }) =>
+      _matchAll(tracks, onProgress: onProgress);
+
   Future<List<SpotifyPreviewItem>> _matchAll(
     List<SpotifyTrackInfo> tracks, {
     SpotifyProgressCallback? onProgress,

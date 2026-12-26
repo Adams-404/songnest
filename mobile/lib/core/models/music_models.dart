@@ -455,6 +455,8 @@ class UserPlaylist {
     required this.trackCount,
     this.covers = const [],
     this.updatedAt = 0,
+    this.sourceUrl = '',
+    this.sourcePlatform = '',
   });
 
   final int id;
@@ -463,6 +465,10 @@ class UserPlaylist {
   final int trackCount;
   final List<String> covers;
   final int updatedAt;
+  final String sourceUrl;
+  final String sourcePlatform;
+
+  bool get canAutoSync => sourceUrl.trim().isNotEmpty;
 }
 
 /// Deezer artist summary for search results and artist detail screens.
