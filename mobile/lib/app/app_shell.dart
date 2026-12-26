@@ -787,6 +787,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           activeTrackId: activeId,
           playing: player.playing,
           onPlaySong: playerCtrl.playSong,
+          onPlayTracks: playerCtrl.playTrackList,
           onAddToQueue: playerCtrl.addToQueue,
         );
       case AppPage.liked:
